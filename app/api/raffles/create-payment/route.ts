@@ -8,6 +8,7 @@ from "zod"
 import { createClient }
 from "@supabase/supabase-js"
 
+import { createSandboxPayment } from "@/lib/raffles/payku/sandbox"
 import { createFlowPayment }
 from "@/lib/raffles/flow/createFlowPayment"
 
@@ -534,74 +535,21 @@ quote.finalQuantity
        CREATE FLOW PAYMENT
     ========================================= */
 
-    const flow =
-  await createFlowPayment({
-
-    orderId:
-      order.id,
-
-    amount:
-      totalCLP,
-
-    email:
-      buyer_email,
-
-    subject:
-      `Compra tickets ${raffle.title}`
-
-  })
-
-if ((flow as any)?.error) {
-
-  await releaseOrderReservations(
-    order.id
-  )
-
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .update({
-
-      status:
-        "cancelled"
-
-    })
-    .eq("id", order.id)
-
-  return NextResponse.json(
-    flow,
-    {
-      status: 500
+    const provider = process.env.RAFFLES_PAYMENT_PROVIDER === "payku-sandbox" ? "payku" : "flow"
+    const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
+    let checkout: { token?: string, url?: string, flowOrder?: string | number, rate?: number } | undefined
+    try {
+      checkout = provider === "payku" ? await createSandboxPayment(input) : await createFlowPayment(input)
+    } catch {
+      console.error("raffles_payment_creation_failed", provider)
     }
-  )
-
-}
-
-    if (!flow?.token) {
-
-  await releaseOrderReservations(
-    order.id
-  )
-
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .update({
-
-      status: "cancelled"
-
-    })
-    .eq("id", order.id)
-
-  return NextResponse.json(
-    {
-      error: "flow_error"
-    },
-    {
-      status: 500
+    if (!checkout?.token || !checkout.url) {
+      await releaseOrderReservations(order.id)
+      const { error } = await supabase.schema("raffles").from("orders")
+        .update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending")
+      if (error) throw error
+      return NextResponse.json({ error: "payment_creation_failed" }, { status: 502 })
     }
-  )
-}
 
     /* =========================================
        CREATE PAYMENT ROW
@@ -621,11 +569,10 @@ if ((flow as any)?.error) {
       order_id:
         order.id,
 
-      provider:
-        "flow",
+      provider,
 
       provider_payment_id:
-        flow.token,
+        checkout.token,
 
       status:
         "pending",
@@ -633,13 +580,13 @@ if ((flow as any)?.error) {
       amount_clp:
         totalCLP,
 
-      metadata: {
+      metadata: provider === "payku" ? { sandbox_fee_percent: checkout.rate } : {
 
   flow_payment_url:
-    flow.url,
+    checkout.url,
 
   flow_order:
-    flow.flowOrder
+    checkout.flowOrder
 
 }
 
@@ -733,8 +680,7 @@ if (paymentError || !payment) {
         currency:
           "CLP",
 
-        provider:
-          "flow"
+        provider
 
       }
 
@@ -794,14 +740,15 @@ if (commercialCode) {
   order_id:
     order.id,
 
+  redirect_url: provider === "payku" ? checkout.url : `${checkout.url}?token=${encodeURIComponent(checkout.token)}`,
   url:
-    flow.url,
+    checkout.url,
 
   token:
-    flow.token,
+    checkout.token,
 
   flowOrder:
-    flow.flowOrder
+    checkout.flowOrder
 
 })
 

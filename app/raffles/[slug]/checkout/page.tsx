@@ -602,15 +602,9 @@ if (json?.order_id) {
 
 }
 
-if (json?.url) {
-
-  console.log("FLOW RESPONSE", json)
-
-  window.location.href =
-    `${json.url}?token=${json.token}`
-
+if (res.ok && json.redirect_url) {
+  window.location.assign(json.redirect_url)
   return
-
 }
 
 if (!res.ok) {
@@ -746,7 +740,7 @@ if (!res.ok) {
       text-[#002314]
     "
   >
-    🔒 Pago seguro mediante Flow
+    🔒 Pago seguro
 
   </div>
 
@@ -1529,7 +1523,7 @@ text-white
 
   {
   processing
-    ? "Conectando con Flow..."
+    ? "Conectando con la pasarela..."
     : "Continuar al pago"
 }
 

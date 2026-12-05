@@ -1,3 +1,4 @@
+import { sandboxCommercialAmounts } from "@/lib/raffles/payku/commercial"
 import { PaymentProcessingContext } from "../types"
 
 import {
@@ -45,7 +46,9 @@ export async function createLedger(
     )
 
   const providerFee =
-    reportedProviderFee > 0
+    context.provider === "payku"
+      ? (await sandboxCommercialAmounts(amount, context.payment.metadata?.sandbox_fee_percent)).gatewayTotalFee
+      : reportedProviderFee > 0
       ? reportedProviderFee
       : internalProviderFee
 

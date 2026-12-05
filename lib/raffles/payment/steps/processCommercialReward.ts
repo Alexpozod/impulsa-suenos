@@ -1,3 +1,4 @@
+import { sandboxCommercialAmounts } from "@/lib/raffles/payku/commercial"
 import { PaymentProcessingContext } from "../types"
 
 import {
@@ -46,7 +47,9 @@ export async function processCommercialReward(
   await getFinancialSettings()
 
     const commercial =
-  calculateCommercialNet({
+  context.provider === "payku"
+    ? await sandboxCommercialAmounts(Number(context.payment.amount_clp), context.payment.metadata?.sandbox_fee_percent)
+    : calculateCommercialNet({
 
     grossAmount:
       Number(
