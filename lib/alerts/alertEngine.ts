@@ -35,36 +35,7 @@ export async function evaluateFraudAlert(ctx: AlertContext) {
   ========================= */
   if (score >= 80) {
 
-    /* 🔥 AUTO FREEZE (NUEVO) */
-    try {
-      await supabase
-        .from("campaigns")
-        .update({
-          status: "frozen",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", ctx.campaign.id)
-    } catch (e) {
-      console.error("AUTO FREEZE ERROR:", e)
-    }
-
-    await supabase.from("fraud_alerts").insert({
-      campaign_id: ctx.campaign.id,
-      payout_id: ctx.payout?.id || null,
-      severity: "critical",
-      type: "fraud_detected",
-      flags,
-      score,
-      metadata: ctx
-    })
-
-    await emitEvent("alert.fraud_detected", {
-      campaign_id: ctx.campaign.id,
-      payout_id: ctx.payout?.id,
-      flags,
-      score
-    })
-
+    // Critical payout holds are committed by enforceRiskActions using the owner lock.
     return {
       block: true,
       reason: "high_risk_detected",
@@ -77,21 +48,24 @@ export async function evaluateFraudAlert(ctx: AlertContext) {
   ========================= */
   if (score >= 50) {
 
-    await supabase.from("fraud_alerts").insert({
+    const { error: alertError } = await supabase.from("fraud_alerts").insert({
       campaign_id: ctx.campaign.id,
       payout_id: ctx.payout?.id || null,
       severity: "warning",
       type: "risk_warning",
       flags,
       score,
-      metadata: ctx
+      metadata: { actor_id: ctx.actor_id || null }
     })
+    if (alertError) throw new Error("risk_alert_write_failed")
 
-    await emitEvent("alert.risk_warning", {
+    const saved = await emitEvent("alert.risk_warning", {
+      entity: "campaign", id: ctx.campaign.id, actor_id: ctx.actor_id, severity: "warning",
       campaign_id: ctx.campaign.id,
       flags,
       score
     })
+    if (!saved) throw new Error("risk_warning_audit_failed")
 
     return {
       block: false,

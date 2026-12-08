@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js"
 import { logError, logInfo } from "@/lib/logger-api"
 import { logToDB, logErrorToDB } from "@/lib/logToDB"
 import { sendAlert } from "@/lib/alerts/sendAlert"
-import { rateLimit } from "@/lib/security/rateLimit"
 import { sendNotification } from "@/lib/notifications/sendNotification"
 
 export const runtime = "nodejs"
@@ -90,16 +89,13 @@ if (
     /* =========================
        🛡️ RATE LIMIT
     ========================= */
-    const ip =
-      req.headers.get("x-forwarded-for") ||
-      req.headers.get("x-real-ip") ||
-      ""
-
-    const rl = await rateLimit(user_email, "withdraw", ip)
-
-    if (rl.blocked) {
-      return NextResponse.json({ error: rl.reason }, { status: 429 })
+    const { data: allowed, error: limitError } = await supabase.rpc("crowdfunding_withdraw_rate_limit", {
+      p_user_email: user_email
+    })
+    if (limitError || typeof allowed !== "boolean") {
+      return NextResponse.json({ error: "rate_limit_unavailable" }, { status: 503 })
     }
+    if (!allowed) return NextResponse.json({ error: "Demasiados intentos de retiro" }, { status: 429 })
 
     logInfo("Payout request iniciado", { user_email, campaign_id, amount })
 

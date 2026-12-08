@@ -163,7 +163,7 @@ setLastUpdate(
 
     <StatusBadge
       color="green"
-      text="Detection Active"
+      text="Datos consultados"
     />
 
     <StatusBadge
@@ -200,13 +200,13 @@ setLastUpdate(
   />
 
   <SummaryCard
-    title="Retiros sospechosos"
+    title="Retiros pendientes de revisión"
     value={data.pending_withdrawals.length}
     color="blue"
   />
 
   <SummaryCard
-    title="Eventos monitoreados"
+    title="Eventos de pago (sin integración)"
     value={data.payment_events.length}
     color="green"
   />
@@ -281,8 +281,8 @@ setLastUpdate(
       </Section>
 
       {/* WITHDRAWALS */}
-      <Section title="Retiros sospechosos">
-        {data.pending_withdrawals.length === 0 && <Empty text="Sin retiros sospechosos" />}
+      <Section title="Retiros pendientes de revisión">
+        {data.pending_withdrawals.length === 0 && <Empty text="Sin retiros pendientes" />}
 
         {data.pending_withdrawals.map((w: any) => (
           <Card key={w.id}>
@@ -311,7 +311,7 @@ setLastUpdate(
         text-sm
         mt-1
       ">
-        Retiro marcado como sospechoso
+        Retiro pendiente de revisión
       </p>
 
     </div>

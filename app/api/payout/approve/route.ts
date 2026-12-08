@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
-import { emitEvent } from "@/lib/events/eventBus"
 import { evaluateCampaignRisk } from "@/lib/risk/riskEngine"
 import { evaluateFraudAlert } from "@/lib/alerts/alertEngine"
 import { enforceRiskActions } from "@/lib/security/enforceRisk"
@@ -101,6 +100,7 @@ export async function POST(req: Request) {
       .from("campaigns")
       .select("*")
       .eq("id", payout.campaign_id)
+      .eq("type", "crowdfunding")
       .maybeSingle()
 
     if (!campaign) {
@@ -110,21 +110,19 @@ export async function POST(req: Request) {
     const risk = evaluateCampaignRisk(campaign)
 
     const fraud = await evaluateFraudAlert({
-      campaign,
+      campaign: { ...campaign, balance: reconciliation.balance },
       payout,
       actor_id: user.id
     })
 
-    if (fraud.block) {
-      return NextResponse.json({ error: "fraud_detected" }, { status: 403 })
-    }
-
     const enforcement = await enforceRiskActions({
       campaign,
       payout,
-      risk: {
+      actor_id: user.id,
+      admin_email: user.email,
+      risk: fraud.block ? fraud.risk : {
         ...risk,
-        score: (risk.flags?.length || 0) * 30
+        score: Math.min(100, (risk.flags?.length || 0) * 30)
       }
     })
 

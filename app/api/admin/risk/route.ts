@@ -23,9 +23,7 @@ export async function GET(req: Request) {
       .select("*")
       .order("score", { ascending: false })
 
-    if (riskError) {
-      console.log("❌ user_risk error:", riskError)
-    }
+    if (riskError) return NextResponse.json({ error: "risk_query_failed" }, { status: 503 })
 
     /* =========================
        💸 RETIROS (CORRECTO)
@@ -36,9 +34,7 @@ export async function GET(req: Request) {
       .eq("status", "pending")
       .order("created_at", { ascending: false })
 
-    if (payoutError) {
-      console.log("❌ payouts error:", payoutError)
-    }
+    if (payoutError) return NextResponse.json({ error: "risk_query_failed" }, { status: 503 })
 
     /* =========================
        🚨 FRAUD ALERTS (CORRECTO)
@@ -49,9 +45,7 @@ export async function GET(req: Request) {
       .order("created_at", { ascending: false })
       .limit(50)
 
-    if (fraudError) {
-      console.log("❌ fraud_alerts error:", fraudError)
-    }
+    if (fraudError) return NextResponse.json({ error: "risk_query_failed" }, { status: 503 })
 
     return NextResponse.json({
       risk_users: riskUsers || [],
@@ -64,11 +58,6 @@ export async function GET(req: Request) {
 
     console.log("🔥 ERROR GENERAL:", error)
 
-    return NextResponse.json({
-      risk_users: [],
-      pending_withdrawals: [],
-      fraud_logs: [],
-      payment_events: []
-    })
+    return NextResponse.json({ error: "risk_query_failed" }, { status: 503 })
   }
 }
