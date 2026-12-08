@@ -7,7 +7,6 @@ export const runtime = "nodejs"
 
 import { sendAlert } from "@/lib/alerts/sendAlert"
 import { sendNotification } from "@/lib/notifications/sendNotification"
-import { syncWallet } from "@/lib/wallet/syncWallet"
 import { trackEvent } from "@/lib/analytics/trackEvent"
 
 
@@ -53,16 +52,14 @@ export async function POST(req: Request) {
 
     const eventId = `mp_${paymentId}`
 
-    const { data: existingEvent } = await supabase
+    const { data: existingEvent, error: eventError } = await supabase
       .from("webhook_events")
       .select("id")
       .eq("event_id", eventId)
       .maybeSingle()
 
-    if (existingEvent) {
-      console.log("⚠️ EVENT DUPLICADO")
-      return NextResponse.json({ ok: true })
-    }
+    if (eventError) return NextResponse.json({ error: "event_lookup_failed" }, { status: 503 })
+    // An event marker alone cannot prove that the accounting transaction succeeded.
    
     await supabase.from("webhook_logs").insert({
       payment_id: paymentId,
@@ -70,11 +67,13 @@ export async function POST(req: Request) {
       status: "received"
     })
 
-    const { data: existingPayment } = await supabase
+    const { data: existingPayment, error: existingPaymentError } = await supabase
       .from("payments")
       .select("*")
       .eq("payment_id", String(paymentId))
       .maybeSingle()
+
+    if (existingPaymentError) return NextResponse.json({ error: "payment_lookup_failed" }, { status: 503 })
 
     // 🔥 FIX DB FALLBACK
     let dbRef = existingPayment?.ref || null
@@ -138,15 +137,14 @@ export async function POST(req: Request) {
 
 
     // 🔥 OBTENER CAMPAÑA (ANTES DE USAR creator_email)
-const { data: campaign } = await supabase
+const { data: campaign, error: campaignError } = await supabase
   .from("campaigns")
   .select("title, user_email, type")
   .eq("id", campaign_id)
   .maybeSingle()
 
-if (!campaign?.user_email || campaign.type !== "crowdfunding") {
-  console.warn("⚠️ metadata incompleta")
-  return NextResponse.json({ ok: true })
+if (campaignError || !campaign?.user_email || campaign.type !== "crowdfunding") {
+  return NextResponse.json({ error: "campaign_lookup_failed" }, { status: 503 })
 }
 
 const creator_email = campaign.user_email
@@ -178,164 +176,39 @@ const campaignTitle = campaign.title || "Tu campaña"
       payment.metadata?.message_text ||
       ""
 
-    if (existingPayment) {
-  await supabase
-    .from("payments")
-    .update({
-      ref: referrer,
-      source: source
-    })
-    .eq("payment_id", String(paymentId))
-}
-
     let fee_mp = Number(payment.fee_details?.[0]?.amount || 0)
-
-    if (!fee_mp) {
-      const MP_PERCENT = 0.0415
-      fee_mp = Math.round(donation * MP_PERCENT)
+    if (!fee_mp) fee_mp = Math.round(donation * 0.0415)
+    if (!Number.isFinite(fee_mp) || fee_mp < 0) {
+      return NextResponse.json({ error: "invalid_provider_fee" }, { status: 422 })
     }
 
-    let PLATFORM_FIXED = 300
-    let PLATFORM_PERCENT = 0.01
-
-    try {
-      const { data: config } = await supabase
-        .from("platform_settings")
-        .select("fee_fixed, fee_percent")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      if (config) {
-        const fixed = Number(config.fee_fixed)
-        const percent = Number(config.fee_percent)
-
-        if (!isNaN(fixed)) PLATFORM_FIXED = fixed
-        if (!isNaN(percent)) PLATFORM_PERCENT = percent
-      }
-    } catch {
-      console.warn("⚠️ fallback config")
-    }
-
-    if (!existingPayment) {
-
-  const { error: insertError } = await supabase
-    .from("payments")
-    .insert({
-      payment_id: String(paymentId),
-      campaign_id,
-
-      // dueño campaña
-      user_email: creator_email,
-
-      // quien donó
-      donor_email: donor_email,
-
-      amount: donation,
-      tip,
-      status: "approved",
-      ref: referrer,
-      source: source,
-
-      metadata: {
-        total,
-        donation,
-        tip,
-        receipt_hash: typeof payment.metadata?.receipt_hash === "string" && /^[0-9a-f]{64}$/.test(payment.metadata.receipt_hash) ? payment.metadata.receipt_hash : null,
-        donor_name,
-        donor_email,
-        message,
-        referrer,
-        source
-      },
-
-      notified: false
-    })
-
-  if (insertError && insertError.code !== "23505") {
-    console.error("Crowdfunding payment insert failed", insertError.code)
-    return NextResponse.json({ error: "payment_insert_failed" }, { status: 503 })
-  }
-}
-
-    await supabase.rpc("advisory_lock", {
-      lock_key: `payment_${paymentId}`
-    })
-
-    const { error } = await supabase.rpc("process_payment_atomic", {
-      p_payment_id: paymentId,
+    const { data: recorded, error: recordError } = await supabase.rpc("crowdfunding_record_confirmed_payment", {
+      p_payment_id: String(paymentId),
       p_campaign_id: campaign_id,
       p_user_email: creator_email,
       p_amount: donation,
       p_fee_mp: fee_mp,
       p_tip: tip,
-      p_platform_fixed: PLATFORM_FIXED,
-      p_platform_percent: PLATFORM_PERCENT,
-      p_provider: "mercadopago"
+      p_donor_email: donor_email,
+      p_ref: referrer,
+      p_source: source,
+      p_metadata: {
+        total, donation, tip,
+        receipt_hash: typeof payment.metadata?.receipt_hash === "string" && /^[0-9a-f]{64}$/.test(payment.metadata.receipt_hash) ? payment.metadata.receipt_hash : null,
+        donor_name, donor_email, message, referrer, source
+      }
     })
-
-   if (error) {
-
-    await supabase
-  .from("payments")
-  .update({
-    status: "approved"
-  })
-  .eq("payment_id", String(paymentId))
-
-  // 🔥 DUPLICADO = YA PROCESADO
-  if (
-    error.code === "23505" ||
-    error.message?.includes("unique_payment_once")
-  ) {
-
-    console.log("✅ PAYMENT YA EXISTÍA")
-
-    const { data: existingLedger, error: ledgerError } = await supabase
-      .from("financial_ledger").select("type,campaign_id,amount,status")
-      .eq("payment_id", String(paymentId))
-    const expectedTypes = ["payment", "fee_mp", "fee_platform", "fee_platform_iva", "tip", "creator_net"]
-    const complete = !ledgerError && expectedTypes.every(type =>
-      existingLedger?.some(row => row.type === type && row.campaign_id === campaign_id && row.status === "confirmed" &&
-        (type !== "payment" || Number(row.amount) === donation) &&
-        (type !== "tip" || Number(row.amount) === tip))
-    )
-    if (!complete) {
-      return NextResponse.json({ error: "ledger_verification_failed" }, { status: 503 })
+    if (recordError || !recorded?.ok) {
+      console.error("crowdfunding_payment_transaction_failed", recordError?.code, recordError?.message)
+      return NextResponse.json({ error: "payment_processing_failed" }, { status: 503 })
     }
-    // The common synchronization below runs once after a verified ledger.
 
-  } else {
-
-    console.error("❌ RPC ERROR:", error)
-
-    await supabase
-      .from("payments")
-      .update({ status: "failed" })
-      .eq("payment_id", String(paymentId))
-
-    await sendAlert({
-      title: "Error en RPC",
-      message: "Fallo process_payment_atomic",
-      data: { paymentId, error }
-    })
-
-    return NextResponse.json({ error: "payment_processing_failed" }, { status: 503 })
-  }
-}
-   
-   const { data: paymentRow } = await supabase
-  .from("payments")
-  .select("notified")
-  .eq("payment_id", String(paymentId))
-  .maybeSingle()
-
-        if (!paymentRow?.notified) {
-          await supabase
-  .from("payments")
-  .update({ notified: true })
-  .eq("payment_id", String(paymentId))
-
+    // Only one concurrent request may claim the existing notification flag.
+    const { data: claimed, error: claimError } = await supabase.from("payments")
+      .update({ notified: true }).eq("payment_id", String(paymentId))
+      .or("notified.eq.false,notified.is.null").select("id").maybeSingle()
+    if (claimError) return NextResponse.json({ error: "notification_claim_failed" }, { status: 503 })
+    if (claimed) {
             await sendNotification({
         user_email: creator_email,
         type: "donation_received",
@@ -372,13 +245,8 @@ console.log("🔥 ENTRANDO EMAIL DONADOR")
 }
 
 }
-console.log("🔥 ANTES SYNC WALLET")
-
-await syncWallet(creator_email)
-await syncWallet("platform")
-
-console.log("🔥 ANTES WEBHOOK LOG")
-
+// Accounting and both wallets have already committed together.
+if (!existingEvent) {
 try {
 
   await trackEvent({
@@ -418,11 +286,15 @@ await supabase.from("webhook_logs").insert({
   status: "approved"
 })
 
-await supabase.from("webhook_events").insert({
+const { error: markerError } = await supabase.from("webhook_events").insert({
   event_id: eventId,
-  payload: body,
+  payload: { type: "payment", processed: true },
   created_at: new Date().toISOString()
 })
+if (markerError && markerError.code !== "23505") {
+  return NextResponse.json({ error: "event_marker_failed" }, { status: 503 })
+}
+}
 
 console.log("🔥 FINAL WEBHOOK")
 console.log("✅ PAYMENT PROCESADO")
