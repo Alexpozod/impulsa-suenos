@@ -6,8 +6,19 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) return NextResponse.json({ error: "invalid session" }, { status: 401 })
+
+    const email = user.email.toLowerCase()
+    const { data: campaigns, error: campaignError } = await supabase
+      .from("campaigns").select("id").eq("user_email", email).eq("type", "crowdfunding")
+    if (campaignError) return NextResponse.json({ error: "campaign_lookup_failed" }, { status: 503 })
+    const campaignIds = (campaigns || []).map(c => c.id)
+    if (!campaignIds.length) return NextResponse.json([], { headers: { "Cache-Control": "private, no-store" } })
 
     // =========================
     // 🏦 PAYOUTS BASE
@@ -15,6 +26,8 @@ export async function GET() {
     const { data: payouts, error } = await supabase
       .from("payouts")
       .select("*")
+      .eq("user_email", email)
+      .in("campaign_id", campaignIds)
       .order("created_at", { ascending: false })
 
     if (error) {
@@ -61,7 +74,7 @@ export async function GET() {
       })
     )
 
-    return NextResponse.json(enriched)
+    return NextResponse.json(enriched, { headers: { "Cache-Control": "private, no-store" } })
 
   } catch (error) {
     return NextResponse.json(

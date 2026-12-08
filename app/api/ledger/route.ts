@@ -33,13 +33,14 @@ export async function GET(req: Request) {
     /* =========================
    🔐 VALIDAR ADMIN
 ========================= */
-const { data: profile } = await supabase
-  .from("profiles")
-  .select("role")
-  .eq("id", userData.user.id)
+const { data: admin, error: adminError } = await supabase
+  .from("admin_users")
+  .select("email")
+  .eq("email", email || "")
   .maybeSingle()
 
-const isAdmin = profile?.role === "admin"
+if (adminError) return NextResponse.json({ error: "authorization_failed" }, { status: 503 })
+const isAdmin = Boolean(admin)
 
 /* =========================
    👑 ADMIN → VER TODO

@@ -59,9 +59,13 @@ export default function AdminPage() {
       return
     }
 
-    const role = user.user_metadata?.role
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", user.email || "")
+      .maybeSingle()
 
-    if (role !== 'admin') {
+    if (adminError || !admin) {
       router.push('/dashboard')
       return
     }

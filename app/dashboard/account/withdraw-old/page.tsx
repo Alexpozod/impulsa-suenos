@@ -126,7 +126,10 @@ export default function WithdrawPage() {
         })
 
         const all = await res.json()
-        setHistory(all || [])
+        if (!res.ok || !Array.isArray(all)) {
+          throw new Error("No se pudo consultar el historial de retiros")
+        }
+        setHistory(all)
 
       } catch (err) {
         console.error("❌ Error cargando historial:", err)
