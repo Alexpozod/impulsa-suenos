@@ -1,0 +1,36 @@
+name: Isolated dependency resolution
+on:
+  push:
+    branches: [security/dependency-validation-20261208]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Baseline advisories
+        run: |
+          mkdir -p dependency-review
+          npm audit --json > dependency-review/baseline-audit.json || true
+      - name: Resolve candidate lockfile without lifecycle scripts
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact next@16.5.0 react@19.2.7 react-dom@19.2.7
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact eslint-config-next@16.5.0
+          node -e 'const p=require("./package.json"),l=require("./package-lock.json");for(const [n,v] of Object.entries({next:"16.5.0",react:"19.2.7","react-dom":"19.2.7","eslint-config-next":"16.5.0"})){if((p.dependencies[n]||p.devDependencies[n])!==v||l.packages["node_modules/"+n]?.version!==v)throw Error("Version mismatch: "+n);console.log(n,v)}'
+          cp package.json package-lock.json dependency-review/
+          npm audit --json > dependency-review/candidate-audit.json || true
+      - name: Preserve candidate and audit reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dependency-resolution
+          path: dependency-review/
+          retention-days: 7
+          if-no-files-found: error
