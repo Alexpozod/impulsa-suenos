@@ -50,6 +50,43 @@ jobs:
           fs.copyFileSync('package.json','dependency-review/compatible-package.json');
           fs.copyFileSync('package-lock.json','dependency-review/compatible-lock.json');
           NODE
+      - name: Resolve official SheetJS distribution
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+          node - <<'NODE'
+          const p = require('./package.json'), l = require('./package-lock.json');
+          if (l.packages['node_modules/xlsx']?.version !== '0.20.3' || !l.packages['node_modules/xlsx']?.integrity) throw Error('SheetJS version or integrity missing');
+          if (l.packages['node_modules/mercadopago']?.version?.split('.')[0] !== '2') throw Error('Unexpected Mercado Pago major change');
+          NODE
+          cp package.json dependency-review/sheetjs-package.json
+          cp package-lock.json dependency-review/sheetjs-lock.json
+          npm audit --json > dependency-review/sheetjs-audit.json || true
+          node -e 'const a=require("./dependency-review/sheetjs-audit.json");if(!a.metadata?.vulnerabilities)throw Error("Missing audit result");console.log(JSON.stringify(a.metadata.vulnerabilities))'
+      - name: Install candidate without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test synthetic spreadsheet export and SDK initialization
+        run: |
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const XLSX = require('xlsx');
+          const source = [{order:'TEST-001',amount:1000,currency:'CLP'}];
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(source), 'Test');
+          const bytes = XLSX.write(wb, {bookType:'xlsx',type:'buffer'});
+          assert.ok(Buffer.isBuffer(bytes));
+          assert.ok(bytes.length>0);
+          const result = XLSX.read(bytes,{type:'buffer'});
+          assert.deepEqual(XLSX.utils.sheet_to_json(result.Sheets.Test),source);
+          const {MercadoPagoConfig, Preference, Payment} = require('mercadopago');
+          const client = new MercadoPagoConfig({accessToken:'TEST-placeholder-no-real-credentials'});
+          assert.ok(new Preference(client));
+          assert.ok(new Payment(client));
+          console.log('Spreadsheet round-trip and SDK initialization passed; no provider calls');
+          NODE
+      - name: TypeScript compatibility
+        run: |
+          set -o pipefail
+          npx --no-install tsc --noEmit 2>&1 | tee dependency-review/typescript.log
       - name: Preserve candidate and audit reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
