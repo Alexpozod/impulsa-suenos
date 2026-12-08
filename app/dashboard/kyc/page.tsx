@@ -24,7 +24,7 @@ export default function KYCPage() {
 
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
-  const [kycStatus, setKycStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none')
+  const [kycStatus, setKycStatus] = useState<'none' | 'pending' | 'approved' | 'rejected' | 'needs_info'>('none')
 
   /* =========================
      🔐 INIT USER + KYC
@@ -48,7 +48,7 @@ export default function KYCPage() {
       const { data: kyc } = await supabase
         .from('kyc')
         .select('*')
-        .ilike('user_email', email)
+        .eq('user_email', email)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle()
@@ -126,7 +126,7 @@ export default function KYCPage() {
     if (!fullName) return 'Ingresa tu nombre completo'
     if (!rut) return 'Ingresa tu documento'
     if (!documentType) return 'Selecciona tipo de documento'
-    if (!fileFront && kycStatus !== 'rejected') return 'Sube el documento frontal'
+    if (!fileFront) return 'Sube el documento frontal'
     return null
   }
 
@@ -153,20 +153,6 @@ export default function KYCPage() {
 
     try {
 
-      // 🔥 VALIDACIÓN BACKEND (ANTI DOBLE ENVÍO)
-      const { data: existing } = await supabase
-        .from('kyc')
-        .select('status')
-        .eq('user_email', user.email)
-        .in('status', ['approved', 'pending'])
-        .maybeSingle()
-
-      if (existing) {
-        setMessage('⚠️ Ya tienes una verificación en proceso o aprobada')
-        setLoading(false)
-        return
-      }
-
       let frontPath = ''
       let backPath = ''
       let selfiePath = ''
@@ -175,21 +161,14 @@ export default function KYCPage() {
       if (fileBack) backPath = await uploadFile(fileBack, 'back')
       if (selfie) selfiePath = await uploadFile(selfie, 'selfie')
 
-      const { error } = await supabase
-        .from('kyc')
-        .insert({
-          user_email: user.email,
-          full_name: fullName,
-          rut,
-          document_type: documentType,
-          document_url: frontPath,
-          document_back_url: backPath,
-          selfie_url: selfiePath,
-          status: 'pending',
-          created_at: new Date().toISOString()
-        })
-
-      if (error) throw error
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error("Sesión no válida")
+      const response = await fetch("/api/kyc/submit", {
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify({full_name:fullName,rut,document_type:documentType,document_url:frontPath,document_back_url:backPath,selfie_url:selfiePath})
+      })
+      const result=await response.json()
+      if(!response.ok || !result.ok) throw new Error(result.error || "No se pudo enviar la verificación")
 
       setMessage('✅ Verificación enviada. En revisión.')
       setKycStatus('pending')
@@ -199,8 +178,7 @@ export default function KYCPage() {
       }, 1500)
 
     } catch (err) {
-      console.error(err)
-      setMessage('❌ Error en KYC')
+      setMessage(err instanceof Error ? err.message : 'Error en KYC')
     }
 
     setLoading(false)

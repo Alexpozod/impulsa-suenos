@@ -59,15 +59,36 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "invalid status" }, { status: 400 })
     }
 
-    const { error } = await supabase
-      .from("kyc")
-     .update({
+    // Approval requires actual files assigned to the account, not just a submitted path.
+    const { data: record, error: lookupError } = await supabase.from("kyc").select("id,status,document_url,document_front_url,document_back_url,selfie_url").eq("user_email",user_email).maybeSingle()
+    if (lookupError) return NextResponse.json({error:"kyc_lookup_failed"},{status:503})
+    if (!record) return NextResponse.json({error:"kyc_not_found"},{status:404})
+    if (status==="approved" && record.status!=="approved") {
+      const {data:owner,error:ownerError}=await supabase.from("profiles").select("id").eq("email",user_email).maybeSingle()
+      if (ownerError || !owner) return NextResponse.json({error:"kyc_owner_unverified"},{status:409})
+      const files = [{path:record.document_url||record.document_front_url,kind:"front"},{path:record.document_back_url,kind:"back"},{path:record.selfie_url,kind:"selfie"}]
+      if (!files[0].path) return NextResponse.json({error:"front_required"},{status:409})
+      for (const file of files) {
+        if (!file.path) continue
+        const parts=file.path.split("/")
+        if (parts.length!==2 || parts[0]!==owner.id || !new RegExp("^\\d+-"+file.kind+"$").test(parts[1])) return NextResponse.json({error:"invalid_document_owner"},{status:409})
+        const {data:objects,error:objectError}=await supabase.storage.from("kyc-documents").list(parts[0],{search:parts[1],limit:100})
+        if (objectError) return NextResponse.json({error:"document_lookup_failed"},{status:503})
+        if (!objects?.some(o=>o.name===parts[1])) return NextResponse.json({error:"document_not_found"},{status:409})
+      }
+    }
+    let update = supabase.from("kyc").update({
         status,
         admin_note: admin_note || null,
         reviewed_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
-      .eq("user_email", user_email)
+      .eq("id", record.id)
+    for (const field of ["status","document_url","document_front_url","document_back_url","selfie_url"] as const) {
+      update = record[field] == null ? update.is(field,null) : update.eq(field,record[field])
+    }
+    const {data:updated,error}=await update.select("id").maybeSingle()
+    if (!error && !updated) return NextResponse.json({error:"kyc_changed_retry"},{status:409})
 
     if (error) {
       return NextResponse.json({ error: "update failed" }, { status: 500 })

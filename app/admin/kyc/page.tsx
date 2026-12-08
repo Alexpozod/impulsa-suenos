@@ -72,44 +72,7 @@ export default function AdminKYC() {
       return
     }
 
-    const withSignedUrls = await Promise.all(
-      data.map(async (k) => {
-
-  const front =
-    k.document_url
-      ? await getSignedUrl(
-          'kyc-documents',
-          k.document_url
-        )
-      : null
-
-  const back =
-    k.document_back_url
-      ? await getSignedUrl(
-          'kyc-documents',
-          k.document_back_url
-        )
-      : null
-
-  const selfie =
-    k.selfie_url
-      ? await getSignedUrl(
-          'kyc-documents',
-          k.selfie_url
-        )
-      : null
-
-  return {
-    ...k,
-    document_url: front,
-    document_back_url: back,
-    selfie_url: selfie,
-  }
-
-})
-     )
-
-    setKycList(withSignedUrls)
+    setKycList(data)
     setLoading(false)
   }
 
@@ -419,53 +382,12 @@ export default function AdminKYC() {
 
     .map((d, i) => (
 
-      <button
-        key={i}
-        onClick={() => setPreview(d.url)}
-        className="
-          group
-          relative
-          w-28
-          h-28
-          overflow-hidden
-          rounded-xl
-          border
-          border-slate-700
-          bg-slate-800
-        "
-      >
-
-        <img
-          src={d.url}
-          alt={d.label}
-          className="
-            w-full
-            h-full
-            object-cover
-            transition
-            group-hover:scale-105
-          "
-        />
-
-        <div
-          className="
-            absolute
-            inset-0
-            bg-black/40
-            opacity-0
-            group-hover:opacity-100
-            transition
-            flex
-            items-center
-            justify-center
-            text-xs
-            text-white
-            font-medium
-          "
-        >
-          Ver {d.label}
-        </div>
-
+      <button key={i} type="button" onClick={async () => {
+        const url=await getSignedUrl("kyc-documents",d.url)
+        if(!url){alert("Documento no disponible");return}
+        setPreview(url)
+      }} className="px-4 py-3 rounded-xl border border-slate-700 bg-slate-800 text-sm">
+        Ver {d.label}
       </button>
 
     ))}

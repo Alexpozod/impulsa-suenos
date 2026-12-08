@@ -34,10 +34,14 @@ export async function POST(req: Request) {
     if (bucket !== "kyc-documents") {
       return NextResponse.json({ error: "bucket_not_allowed" }, { status: 403 })
     }
-    if (typeof path !== "string" || !/^[0-9a-fA-F-]{36}\/\d+-(front|back|selfie)$/.test(path)) {
+    if (typeof path !== "string" || !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/\d+-(front|back|selfie)$/.test(path)) {
       return NextResponse.json({ error: "invalid_path" }, { status: 400 })
     }
 
+    const { data: references, error: referenceError } = await supabase.from("kyc").select("id")
+      .or(`document_url.eq.${path},document_front_url.eq.${path},document_back_url.eq.${path},selfie_url.eq.${path}`).limit(1)
+    if (referenceError) return NextResponse.json({ error: "document_lookup_failed" }, { status: 503 })
+    if (!references?.length) return NextResponse.json({ error: "document_not_found" }, { status: 404 })
     const { data, error } = await supabase.storage
       .from("kyc-documents")
       .createSignedUrl(path, 60 * 5)
