@@ -75,12 +75,6 @@ export default function AdminKYC() {
     const withSignedUrls = await Promise.all(
       data.map(async (k) => {
 
-  console.log("KYC ORIGINAL:", {
-    front: k.document_url,
-    back: k.document_back_url,
-    selfie: k.selfie_url
-  })
-
   const front =
     k.document_url
       ? await getSignedUrl(
@@ -104,12 +98,6 @@ export default function AdminKYC() {
           k.selfie_url
         )
       : null
-
-  console.log("KYC SIGNED:", {
-    front,
-    back,
-    selfie
-  })
 
   return {
     ...k,

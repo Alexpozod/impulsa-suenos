@@ -29,7 +29,8 @@ export async function POST(req: Request) {
 
 const allowedBuckets = [
   "campaign-images",
-  "avatars"
+  "avatars",
+  "kyc-documents"
 ]
 
 if (!allowedBuckets.includes(bucket)) {
@@ -48,6 +49,26 @@ if (
     { status: 400 }
   )
 }
+
+    // Private KYC uploads must belong to the authenticated account.
+    // Existing public campaign/avatar upload behavior is preserved.
+    if (bucket === "kyc-documents") {
+      const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+      if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+
+      const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+      if (authError || !user) {
+        return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+      }
+
+      const parts = path.split("/")
+      if (parts.length !== 2 || parts[0] !== user.id || !/^\d+-(front|back|selfie)$/.test(parts[1])) {
+        return NextResponse.json({ error: "invalid_kyc_path" }, { status: 403 })
+      }
+      if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(file.type.toLowerCase())) {
+        return NextResponse.json({ error: "invalid_kyc_file_type" }, { status: 400 })
+      }
+    }
 
     /* =========================
        VALIDACIONES
@@ -79,6 +100,10 @@ if (
     if (error) {
       console.error("UPLOAD ERROR:", error)
       return NextResponse.json({ error: "upload error" }, { status: 500 })
+    }
+
+    if (bucket === "kyc-documents") {
+      return NextResponse.json({ path }, { headers: { "Cache-Control": "private, no-store" } })
     }
 
     const { data } = supabase.storage

@@ -10,41 +10,46 @@ const supabase = createClient(
 
 export async function POST(req: Request) {
   try {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
 
-    const { bucket, path } = await req.json()
-
-    if (!bucket || !path) {
-      return NextResponse.json(
-        { error: "missing data" },
-        { status: 400 }
-      )
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
 
-    const { data, error } = await supabase
-      .storage
-      .from(bucket)
-      .createSignedUrl(path, 60 * 60)
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", user.email)
+      .maybeSingle()
 
-    if (error) {
-      console.error(error)
+    if (adminError) return NextResponse.json({ error: "authorization_failed" }, { status: 500 })
+    if (!admin) return NextResponse.json({ error: "forbidden" }, { status: 403 })
 
-      return NextResponse.json(
-        { error: error.message },
-        { status: 500 }
-      )
+    const body = await req.json().catch(() => null)
+    const bucket = body?.bucket
+    const path = body?.path
+
+    if (bucket !== "kyc-documents") {
+      return NextResponse.json({ error: "bucket_not_allowed" }, { status: 403 })
+    }
+    if (typeof path !== "string" || !/^[0-9a-fA-F-]{36}\/\d+-(front|back|selfie)$/.test(path)) {
+      return NextResponse.json({ error: "invalid_path" }, { status: 400 })
     }
 
-    return NextResponse.json({
-      url: data.signedUrl
+    const { data, error } = await supabase.storage
+      .from("kyc-documents")
+      .createSignedUrl(path, 60 * 5)
+
+    if (error || !data?.signedUrl) {
+      return NextResponse.json({ error: "signed_url_failed" }, { status: 404 })
+    }
+
+    return NextResponse.json({ url: data.signedUrl }, {
+      headers: { "Cache-Control": "private, no-store" }
     })
-
-  } catch (error) {
-
-    console.error(error)
-
-    return NextResponse.json(
-      { error: "signed url error" },
-      { status: 500 }
-    )
+  } catch {
+    return NextResponse.json({ error: "signed_url_error" }, { status: 500 })
   }
 }

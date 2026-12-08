@@ -101,8 +101,12 @@ export default function KYCPage() {
     formData.append("bucket", "kyc-documents")
     formData.append("path", filePath)
 
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) throw new Error("Sesión no válida")
+
     const res = await fetch("/api/upload", {
       method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
       body: formData,
     })
 
