@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
-import { calculateCampaignBalance } from "@/lib/calculateCampaignBalance"
 import { logError, logInfo } from "@/lib/logger-api"
 import { logToDB, logErrorToDB } from "@/lib/logToDB"
 import { sendAlert } from "@/lib/alerts/sendAlert"
 import { rateLimit } from "@/lib/security/rateLimit"
 import { sendNotification } from "@/lib/notifications/sendNotification"
-import crypto from "crypto"
 
 export const runtime = "nodejs"
 
@@ -21,13 +19,10 @@ export async function POST(req: Request) {
     /* =========================
        🔐 AUTH
     ========================= */
-    const authHeader = req.headers.get("authorization")
-
-    if (!authHeader) {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
-
-    const token = authHeader.replace("Bearer ", "")
 
     const { data: { user }, error: userError } =
       await supabase.auth.getUser(token)
@@ -71,11 +66,11 @@ if (
       otp_code
     } = body
 
-    if (!campaign_id || !amount) {
+    if (typeof campaign_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaign_id) || (typeof amount !== "number" && typeof amount !== "string")) {
       return NextResponse.json({ error: "datos incompletos" }, { status: 400 })
     }
 
-    if (!otp_code) {
+    if (typeof otp_code !== "string" || !/^\d{6}$/.test(otp_code)) {
       return NextResponse.json(
         { error: "OTP requerido" },
         { status: 400 }
@@ -84,48 +79,13 @@ if (
 
     const numericAmount = Number(amount)
 
-    if (numericAmount <= 0) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       return NextResponse.json({ error: "invalid_amount" }, { status: 400 })
     }
 
     if (!user.email_confirmed_at) {
       return NextResponse.json({ error: "Email not verified" }, { status: 403 })
     }
-
-    /* =========================
-       🔐 VERIFY OTP (FIX FINAL)
-    ========================= */
-    const { data: otp } = await supabase
-      .from("otp_codes")
-      .select("*")
-      .eq("user_email", user_email)
-      .eq("code", otp_code)
-      .eq("used", false)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (!otp) {
-      return NextResponse.json(
-        { error: "OTP inválido" },
-        { status: 403 }
-      )
-    }
-
-    const now = new Date().getTime()
-    const expires = new Date(otp.expires_at).getTime()
-
-    if (now > expires) {
-      return NextResponse.json(
-        { error: "OTP expirado" },
-        { status: 403 }
-      )
-    }
-
-    await supabase
-      .from("otp_codes")
-      .update({ used: true })
-      .eq("id", otp.id)
 
     /* =========================
        🛡️ RATE LIMIT
@@ -143,118 +103,32 @@ if (
 
     logInfo("Payout request iniciado", { user_email, campaign_id, amount })
 
-    /* =========================
-       🔒 LOCK
-    ========================= */
-    const lockKey = crypto.createHash("md5").update(campaign_id).digest("hex")
-    await supabase.rpc("advisory_lock", { lock_key: lockKey })
-
-    /* =========================
-       📌 CAMPAÑA
-    ========================= */
-    const { data: campaign } = await supabase
-      .from("campaigns")
-      .select("id, user_email")
-      .eq("id", campaign_id)
-      .maybeSingle()
-
-    if (!campaign) {
-      return NextResponse.json({ error: "campaña no encontrada" }, { status: 404 })
+    // All checks, OTP consumption, reservation and wallet updates use one transaction.
+    const { data, error } = await supabase.rpc("crowdfunding_request_payout", {
+      p_campaign_id: campaign_id,
+      p_user_email: user_email,
+      p_amount: numericAmount,
+      p_otp_code: otp_code
+    })
+    if (error || !data?.id) {
+      const reason = error?.message || "payout_failed"
+      const responses: Record<string, { message: string; status: number }> = {
+        invalid_otp: { message: "OTP inválido o expirado", status: 403 },
+        invalid_amount: { message: "invalid_amount", status: 400 },
+        invalid_owner: { message: "no autorizado", status: 403 },
+        forbidden: { message: "no autorizado", status: 403 },
+        campaign_not_found: { message: "campaña no encontrada", status: 404 },
+        campaign_blocked: { message: "campaña bloqueada", status: 403 },
+        kyc_required: { message: "KYC requerido", status: 403 },
+        bank_required: { message: "Agrega cuenta bancaria", status: 400 },
+        pending_payout_exists: { message: "Ya tienes un retiro en proceso", status: 409 },
+        insufficient_balance: { message: "saldo insuficiente", status: 400 },
+        negative_wallet_balance: { message: "error balance", status: 409 }
+      }
+      const response = responses[reason] || (error?.code === "23505"
+        ? responses.pending_payout_exists : { message: "error payout", status: 500 })
+      return NextResponse.json({ error: response.message }, { status: response.status })
     }
-
-    if (campaign.user_email !== user_email) {
-      return NextResponse.json({ error: "no autorizado" }, { status: 403 })
-    }
-
-    /* =========================
-       🪪 KYC (SE MANTIENE)
-    ========================= */
-    const { data: kyc } = await supabase
-      .from("kyc")
-      .select("status")
-      .eq("user_email", user_email)
-      .maybeSingle()
-
-    if (!kyc || kyc.status !== "approved") {
-      return NextResponse.json({ error: "KYC requerido" }, { status: 403 })
-    }
-
-    /* =========================
-       🏦 BANK
-    ========================= */
-    const { data: bank } = await supabase
-      .from("bank_accounts")
-      .select("id")
-      .eq("user_email", user_email)
-      .limit(1)
-
-    if (!bank || bank.length === 0) {
-      return NextResponse.json({ error: "Agrega cuenta bancaria" }, { status: 400 })
-    }
-
-    /* =========================
-       🚫 DUPLICADOS
-    ========================= */
-    const { data: existing } = await supabase
-      .from("payouts")
-      .select("id")
-      .eq("campaign_id", campaign_id)
-      .eq("status", "pending")
-      .maybeSingle()
-
-    if (existing) {
-      return NextResponse.json(
-        { error: "Ya tienes un retiro en proceso" },
-        { status: 400 }
-      )
-    }
-
-    /* =========================
-       💰 BALANCE REAL (LEDGER)
-    ========================= */
-    const walletCalc = await calculateCampaignBalance(supabase, campaign_id)
-
-    if (!walletCalc || typeof walletCalc.available !== "number") {
-      return NextResponse.json({ error: "error balance" }, { status: 500 })
-    }
-
-    if (numericAmount > walletCalc.available) {
-      return NextResponse.json(
-        { error: "saldo insuficiente" },
-        { status: 400 }
-      )
-    }
-
-    /* =========================
-       💸 CREAR RETIRO
-    ========================= */
-    const { data, error } = await supabase
-      .from("payouts")
-      .insert({
-        campaign_id,
-        user_email,
-        amount: numericAmount,
-        status: "pending",
-        created_at: new Date().toISOString()
-      })
-      .select()
-      .single()
-
-    if (error) throw error
-
-    /* =========================
-       🧾 LEDGER (PENDING)
-    ========================= */
-    await supabase.from("financial_ledger").insert({
-  campaign_id,
-  user_email,
-  amount: -Math.abs(numericAmount),
-  type: "withdraw_pending",
-  status: "confirmed",
-  flow_type: "out",
-  payment_id: `pending_${data.id}`,
-  created_at: new Date().toISOString()
-})
 
     /* =========================
        📢 LOGS + NOTIFICACIÓN
