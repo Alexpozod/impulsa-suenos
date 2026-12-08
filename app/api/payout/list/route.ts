@@ -56,12 +56,13 @@ export async function GET(req: Request) {
           .from("financial_ledger")
           .select("amount, type")
           .eq("campaign_id", p.campaign_id)
+          .eq("status", "confirmed")
 
-        const deposits = ledger?.filter(l => l.type === "deposit") || []
+        const deposits = ledger?.filter(l => l.type === "creator_net") || []
         const withdrawals = ledger?.filter(l => l.type === "withdraw") || []
 
         const totalIncome = deposits.reduce((acc, d) => acc + Number(d.amount), 0)
-        const totalWithdrawn = withdrawals.reduce((acc, w) => acc + Number(w.amount), 0)
+        const totalWithdrawn = withdrawals.reduce((acc, w) => acc + Math.abs(Number(w.amount)), 0)
 
         const balance = totalIncome - totalWithdrawn
 

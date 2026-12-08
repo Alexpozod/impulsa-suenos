@@ -26,12 +26,11 @@ export async function reconcileCampaign(campaign_id: string) {
     for (const row of data) {
       const amount = Number(row.amount || 0)
 
-      // 🔥 IGNORAR PENDING
-      if (row.type === "withdraw_pending") continue
-
-      if (row.flow_type === "in") {
+      // Creator net is already after provider/platform fees and tax.
+      // Gross payment and fee rows must not be counted a second time.
+      if (row.type === "creator_net") {
         totalIn += amount
-      } else if (row.flow_type === "out") {
+      } else if (row.type === "withdraw") {
         totalOut += Math.abs(amount)
       }
     }

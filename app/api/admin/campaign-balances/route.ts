@@ -52,6 +52,9 @@ export async function GET(req: Request) {
       if (l.type === "payment") {
         map[l.campaign_id].income += Number(l.amount || 0)
       }
+      if (l.type === "withdraw") {
+        map[l.campaign_id].withdrawn += Math.abs(Number(l.amount || 0))
+      }
 
       if (
   l.type === "fee_platform" ||

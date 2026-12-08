@@ -13,8 +13,9 @@ export async function GET(req: Request) {
   if (crowdfundingAdminDenied) return crowdfundingAdminDenied
 
   try {
-    const { data: ledger } = await supabase.from("financial_ledger").select("*")
-    const { data: processed } = await supabase.from("payments").select("*")
+    const { data: ledger, error: ledgerError } = await supabase.from("financial_ledger").select("*")
+    const { data: processed, error: paymentError } = await supabase.from("payments").select("*").eq("status", "approved")
+    if (ledgerError || paymentError) return NextResponse.json({ error: "reconciliation_query_failed" }, { status: 503 })
 
     const issues: any[] = []
     let critical = 0
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
     const processedSet = new Set()
 
     for (const l of ledger || []) {
-      if (l.payment_id) ledgerMap.set(l.payment_id, l)
+      if (l.payment_id && l.type === "payment" && l.status === "confirmed") ledgerMap.set(l.payment_id, l)
     }
 
     for (const p of processed || []) {
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
 
     // 🟡 WARNING
     for (const l of ledger || []) {
-      if (l.payment_id && !processedSet.has(l.payment_id)) {
+      if (l.type === "payment" && l.payment_id && !processedSet.has(l.payment_id)) {
         issues.push({
           payment_id: l.payment_id,
           issue_type: "missing_in_gateway",
@@ -58,14 +59,15 @@ export async function GET(req: Request) {
     for (const l of ledger || []) {
       if (!l.payment_id) continue
 
-      if (seen.has(l.payment_id)) {
+      const entryKey = JSON.stringify([l.payment_id, l.type])
+      if (seen.has(entryKey)) {
         issues.push({
           payment_id: l.payment_id,
           issue_type: "duplicate",
           severity: "warning"
         })
       } else {
-        seen.add(l.payment_id)
+        seen.add(entryKey)
       }
     }
 
