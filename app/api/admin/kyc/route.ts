@@ -28,15 +28,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "invalid session" }, { status: 401 })
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle()
-
-    if (profile?.role !== "admin") {
-      return NextResponse.json({ error: "forbidden" }, { status: 403 })
-    }
+    // The Crowdfunding registry has already been checked by the route guard.
 
     const {
       user_email,

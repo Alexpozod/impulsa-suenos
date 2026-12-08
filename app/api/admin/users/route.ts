@@ -37,11 +37,14 @@ export async function GET(req: Request) {
       })
 
     if (error) throw error
+    const { data: admins, error: registryError } = await supabase.from("admin_users").select("email,role")
+    if (registryError) throw registryError
+    const registry = new Map((admins || []).map(a => [a.email, a.role]))
 
     /* =========================
        🏦 BANK ACCOUNTS
     ========================= */
-    const { data: bankAccounts } = await supabase
+    const { data: bankAccounts, error: bankError } = await supabase
       .from("bank_accounts")
       .select(`
         user_email,
@@ -52,6 +55,9 @@ export async function GET(req: Request) {
         rut,
         is_default
       `)
+      .order("is_default", { ascending: true, nullsFirst: true })
+      .order("created_at", { ascending: true })
+    if (bankError) throw bankError
 
     /* =========================
        🧠 MAP CUENTAS
@@ -79,12 +85,14 @@ export async function GET(req: Request) {
 
       return {
         ...u,
+        role: registry.has(u.email) ? "admin" : u.role === "contador" ? "contador" : "user",
+        crowdfunding_admin_role: registry.get(u.email) || null,
         ...bank
       }
 
     })
 
-    return NextResponse.json(finalUsers)
+    return NextResponse.json(finalUsers, { headers: { "Cache-Control": "private, no-store" } })
 
   } catch (error) {
 
@@ -98,84 +106,10 @@ export async function GET(req: Request) {
   }
 }
   
-/* =========================
-   🔄 UPDATE ROLE
-========================= */
 export async function POST(req: Request) {
-  const crowdfundingAdminDenied = await requireCrowdfundingAdmin(req)
-  if (crowdfundingAdminDenied) return crowdfundingAdminDenied
-
-  try {
-
-    const { user_id, role } = await req.json()
-
-    if (!user_id || !role) {
-      return NextResponse.json(
-        { error: "missing data" },
-        { status: 400 }
-      )
-    }
-
-    if (!["admin", "contador", "user"].includes(role)) {
-      return NextResponse.json(
-        { error: "invalid role" },
-        { status: 400 }
-      )
-    }
-
-    /* 🚨 NO PERMITIR QUEDARSE SIN ADMINS */
-
-const { data: currentUser } = await supabase
-  .from("profiles")
-  .select("role")
-  .eq("id", user_id)
-  .single()
-
-if (
-  currentUser?.role === "admin" &&
-  role !== "admin"
-) {
-
-  const { count } = await supabase
-    .from("profiles")
-    .select("*", {
-      count: "exact",
-      head: true
-    })
-    .eq("role", "admin")
-
-  if ((count || 0) <= 1) {
-    return NextResponse.json(
-      {
-        error: "No puedes eliminar el último admin"
-      },
-      { status: 400 }
-    )
-  }
-}
-
-    await supabase
-      .from("profiles")
-      .update({ role })
-      .eq("id", user_id)
-
-    /* 🧾 AUDITORÍA */
-    await supabase.from("audit_logs").insert({
-      action: "update_role",
-      entity: "user",
-      entity_id: user_id,
-      metadata: { role },
-      created_at: new Date().toISOString()
-    })
-
-    return NextResponse.json({ success: true })
-
-  } catch (error) {
-    console.error(error)
-
-    return NextResponse.json(
-      { error: "update error" },
-      { status: 500 }
-    )
-  }
+  const denied = await requireCrowdfundingAdmin(req)
+  if (denied) return denied
+  return NextResponse.json({
+    error: "Gestión de privilegios suspendida hasta separar los roles compartidos de Crowdfunding y Sorteos."
+  }, { status: 409, headers: { "Cache-Control": "private, no-store" } })
 }

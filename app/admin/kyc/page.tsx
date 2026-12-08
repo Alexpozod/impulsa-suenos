@@ -36,13 +36,13 @@ export default function AdminKYC() {
         return
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
+      const { data: admin, error: adminError } = await supabase
+        .from('admin_users')
+        .select('email')
+        .eq('email', user.email || '')
         .maybeSingle()
 
-      if (profile?.role !== 'admin') {
+      if (adminError || !admin || !user.email_confirmed_at) {
         router.push('/dashboard')
         return
       }

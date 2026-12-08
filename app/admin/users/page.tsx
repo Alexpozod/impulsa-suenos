@@ -14,14 +14,9 @@ async function adminFetch(path: string, init: RequestInit = {}) {
 export default function AdminUsers() {
 
   const [users, setUsers] = useState<any[]>([])
-  const [loadingId, setLoadingId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
   const [search, setSearch] = useState("")
   const [expandedBank, setExpandedBank] = useState<string | null>(null)
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [role, setRole] = useState('user')
 
   useEffect(() => {
     load()
@@ -32,80 +27,11 @@ export default function AdminUsers() {
       const res = await adminFetch('/api/admin/users')
       if (!res.ok) throw new Error("No autorizado o error cargando usuarios")
       const data = await res.json()
-      setUsers(data || [])
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida")
+      setUsers(data)
     } catch (err) {
       alert("Error cargando usuarios")
     }
-  }
-
-  /* =========================
-     🧑‍💼 CREAR USUARIO
-  ========================= */
-  const createUser = async () => {
-
-    if (!email || !password) {
-      return alert("Completa email y password")
-    }
-
-    setCreating(true)
-
-    try {
-  const res = await adminFetch('/api/admin/users/create', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, role })
-  })
-
-  const json = await res.json()
-
-  if (json.error) {
-    alert(json.error)
-  } else {
-    alert("✅ Usuario creado")
-    setEmail('')
-    setPassword('')
-    setRole('user')
-    load()
-  }
-
-} catch {
-  alert("Error creando usuario")
-} finally {
-  setCreating(false)
-}
-  }
-
-  /* =========================
-     🔄 CAMBIAR ROL
-  ========================= */
-  const updateRole = async (user_id: string, role: string) => {
-
-    if (!confirm(`Cambiar rol a ${role}?`)) return
-
-    setLoadingId(user_id)
-
-    try {
-      const res = await adminFetch('/api/admin/users', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ user_id, role })
-})
-
-const json = await res.json()
-
-if (!res.ok) {
-  alert(json.error || "Error actualizando rol")
-  return
-}
-
-alert("✅ Rol actualizado")
-
-    } catch {
-      alert("Error actualizando rol")
-    }
-
-    setLoadingId(null)
-    load()
   }
 
   return (
@@ -147,46 +73,9 @@ alert("✅ Rol actualizado")
 
 </div>
 
-      {/* =========================
-          CREAR USUARIO
-      ========================= */}
-      <div className="bg-slate-900 p-5 rounded-xl space-y-3">
-
-        <h2 className="font-semibold">Crear usuario</h2>
-
-        <input
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          className="w-full p-2 rounded bg-slate-800 outline-none"
-        />
-
-        <input
-          placeholder="Password"
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          className="w-full p-2 rounded bg-slate-800 outline-none"
-        />
-
-        <select
-          value={role}
-          onChange={e => setRole(e.target.value)}
-          className="w-full p-2 rounded bg-slate-800"
-        >
-          <option value="user">User</option>
-          <option value="admin">Admin</option>
-          <option value="contador">Contador</option>
-        </select>
-
-        <button
-          onClick={createUser}
-          disabled={creating}
-          className="bg-primary text-white px-4 py-2 rounded hover:bg-primaryHover disabled:opacity-50"
-        >
-          {creating ? "Creando..." : "Crear usuario"}
-        </button>
-
+      <div className="bg-slate-900 p-5 rounded-xl space-y-2">
+        <h2 className="font-semibold">Gestión de accesos</h2>
+        <p className="text-sm text-slate-300">El alta administrativa y los cambios de rol están temporalmente deshabilitados por la separación de permisos entre Crowdfunding y Sorteos. El registro público sigue disponible.</p>
       </div>
 
 <div>
@@ -267,41 +156,7 @@ alert("✅ Rol actualizado")
 
             <div className="flex gap-2 flex-wrap">
 
-              <button
-  onClick={() => updateRole(u.id, "admin")}
-  disabled={loadingId === u.id}
-  className={`px-3 py-1 rounded text-sm ${
-    u.role === "admin"
-      ? "bg-primary text-white"
-      : "bg-red-500/20 border border-red-500/30 text-red-400 hover:bg-red-500/30"
-  } disabled:opacity-50`}
->
-  Admin
-</button>
-
-              <button
-  onClick={() => updateRole(u.id, "contador")}
-  disabled={loadingId === u.id}
-  className={`px-3 py-1 rounded text-sm ${
-    u.role === "contador"
-      ? "bg-primary text-white"
-      : "bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30"
-  } disabled:opacity-50`}
->
-  Contador
-</button>
-
-              <button
-  onClick={() => updateRole(u.id, "user")}
-  disabled={loadingId === u.id}
-  className={`px-3 py-1 rounded text-sm ${
-    u.role === "user"
-      ? "bg-primary text-white"
-      : "bg-slate-700 hover:bg-slate-600 text-white"
-  } disabled:opacity-50`}
->
-  User
-</button>
+              <span className="text-xs text-slate-400">Rol: solo consulta</span>
 
 <button
   onClick={() =>
@@ -328,11 +183,6 @@ alert("✅ Rol actualizado")
 
             </div>
 
-            {loadingId === u.id && (
-              <p className="text-xs text-slate-400 mt-2">
-                Actualizando...
-              </p>
-            )}
 
 {expandedBank === u.id && (
 

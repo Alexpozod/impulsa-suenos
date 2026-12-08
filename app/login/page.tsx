@@ -3,6 +3,15 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/src/lib/supabase'
 
+function internalRedirect(value: string | null): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null
+  try {
+    const url = new URL(value, window.location.origin)
+    if (url.origin !== window.location.origin || url.pathname.startsWith("/api/")) return null
+    return url.pathname + url.search + url.hash
+  } catch { return null }
+}
+
 export default function Login() {
 
   const [email, setEmail] = useState('')
@@ -30,7 +39,7 @@ export default function Login() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    setRedirect(params.get("redirect"))
+    setRedirect(internalRedirect(params.get("redirect")))
   }, [])
 
   /* =========================
@@ -45,13 +54,10 @@ export default function Login() {
       return
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle()
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users").select("email").eq("email", user.email || "").maybeSingle()
 
-    const role = profile?.role
+    const isAdmin = !adminError && !!admin && !!user.email_confirmed_at
 
     const intent = localStorage.getItem('donation_intent')
 
@@ -59,20 +65,23 @@ export default function Login() {
       try {
         const parsed = JSON.parse(intent)
         localStorage.removeItem('donation_intent')
-        window.location.href = `/campaign/${parsed.campaign_id}`
-        return
+        if (typeof parsed.campaign_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.campaign_id)) {
+          window.location.href = `/campaign/${parsed.campaign_id}`
+          return
+        }
       } catch {
         localStorage.removeItem('donation_intent')
       }
     }
 
-    if (role === 'admin') {
+    if (isAdmin) {
       window.location.href = "/admin"
       return
     }
 
-    if (redirect) {
-      window.location.href = redirect
+    const target = internalRedirect(redirect)
+    if (target) {
+      window.location.href = target
       return
     }
 

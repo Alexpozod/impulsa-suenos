@@ -12,7 +12,8 @@ export async function requireCrowdfundingAdmin(req: Request): Promise<NextRespon
       { auth: { persistSession: false, autoRefreshToken: false } }
     )
     const { data: { user }, error: authError } = await supabase.auth.getUser(token)
-    if (authError || !user?.email) return NextResponse.json({ error: "invalid user" }, { status: 401 })
+    if (authError || !user?.email || user.is_anonymous) return NextResponse.json({ error: "invalid user" }, { status: 401 })
+    if (!user.email_confirmed_at) return NextResponse.json({ error: "email_not_verified" }, { status: 403 })
     const { data: admin, error: adminError } = await supabase
       .from("admin_users").select("email").eq("email", user.email).maybeSingle()
     if (adminError) return NextResponse.json({ error: "authorization_failed" }, { status: 503 })
