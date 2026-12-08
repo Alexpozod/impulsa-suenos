@@ -101,13 +101,21 @@ export async function POST(req: Request) {
     /* =========================
        📊 CAMPAÑA
     ========================= */
-    const { data: campaign } = await supabase
-      .from("campaigns")
-      .select("current_amount")
-      .eq("id", id)
-      .single()
+    // Check real payment records and the ledger, not a nonexistent column.
+    // Fail closed on either lookup error; never treat an error as zero donations.
+    const [paymentsResult, ledgerResult] = await Promise.all([
+      supabase.from("payments").select("id")
+        .eq("campaign_id", id).eq("status", "approved").limit(1),
+      supabase.from("financial_ledger").select("id")
+        .eq("campaign_id", id).eq("type", "payment")
+        .eq("status", "confirmed").limit(1)
+    ])
 
-    const hasMoney = Number(campaign?.current_amount || 0) > 0
+    if (paymentsResult.error || ledgerResult.error) {
+      return NextResponse.json({ error: "payment_verification_failed" }, { status: 503 })
+    }
+
+    const hasMoney = Boolean(paymentsResult.data?.length || ledgerResult.data?.length)
 
     /* =========================
        🧠 NORMALIZAR
@@ -119,7 +127,7 @@ export async function POST(req: Request) {
        🔥 SIN DINERO → EDITA
     ========================= */
     if (!hasMoney) {
-      await supabase
+      const { data: updated, error: updateError } = await supabase
         .from("campaigns")
         .update({
           title,
@@ -129,6 +137,13 @@ export async function POST(req: Request) {
           updated_at: new Date().toISOString()
         })
         .eq("id", id)
+        .eq("user_email", user_email)
+        .select("id")
+        .maybeSingle()
+
+      if (updateError || !updated) {
+        return NextResponse.json({ error: "campaign_update_failed" }, { status: 500 })
+      }
 
       return NextResponse.json({ ok: true, mode: "direct" })
     }

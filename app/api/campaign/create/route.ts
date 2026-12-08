@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     goal_amount = Number(goal_amount)
     category = category || "general"
 
-    if (!title || !description || !goal_amount) {
+    if (!title || !description || !Number.isFinite(goal_amount) || goal_amount <= 0) {
       return NextResponse.json({ error: "Faltan campos" }, { status: 400 })
     }
 
