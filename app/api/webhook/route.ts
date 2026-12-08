@@ -135,7 +135,7 @@ export async function POST(req: Request) {
   payment.metadata?.donor_email ||
   payment.payer?.email ||
   null
-  console.log("📩 donor_email FINAL:", donor_email)
+
 
     // 🔥 OBTENER CAMPAÑA (ANTES DE USAR creator_email)
 const { data: campaign } = await supabase
@@ -241,6 +241,7 @@ const campaignTitle = campaign.title || "Tu campaña"
         total,
         donation,
         tip,
+        receipt_hash: typeof payment.metadata?.receipt_hash === "string" && /^[0-9a-f]{64}$/.test(payment.metadata.receipt_hash) ? payment.metadata.receipt_hash : null,
         donor_name,
         donor_email,
         message,
@@ -349,8 +350,8 @@ const campaignTitle = campaign.title || "Tu campaña"
         sendEmail: true
       })
 
-console.log("🔥 DONOR EMAIL:", donor_email)
-console.log("🔥 CREATOR EMAIL:", creator_email)
+
+
 console.log("🔥 ENTRANDO EMAIL DONADOR")
 
       if (donor_email && donor_email !== creator_email) {

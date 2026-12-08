@@ -14,55 +14,58 @@ export default function SuccessClient() {
   const [loadingData, setLoadingData] = useState(true)
 
   useEffect(() => {
+    const paymentId = searchParams.get('payment_id')
+    const receipt = searchParams.get('receipt')
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let cancelled = false
 
-    const payment_id = searchParams.get('payment_id')
-    const statusParam = searchParams.get('status')
+    setStatus('Verificando confirmación del pago...')
+    setAmount(0)
+    setCampaign(null)
+    setLoadingData(true)
 
-    if (statusParam === 'approved') {
-      setStatus('✅ Pago aprobado')
-    } else if (statusParam === 'pending') {
-      setStatus('⏳ Pago pendiente')
-    } else {
-      setStatus('❌ Pago rechazado')
+    async function verify(attempt = 0) {
+      if (cancelled) return
+      try {
+        if (paymentId && receipt) {
+          const params = new URLSearchParams({ payment_id: paymentId, receipt })
+          const res = await fetch('/api/payment-info?' + params, {
+            cache: 'no-store', signal: controller.signal
+          })
+          const data = await res.json()
+          if (cancelled) return
+          if (res.ok && data.status === 'confirmed' && Number(data.amount) > 0) {
+            setAmount(Number(data.amount))
+            setCampaign(data.campaign)
+            setStatus('✅ Pago confirmado')
+            setLoadingData(false)
+            return
+          }
+          if (attempt < 10) {
+            timer = setTimeout(() => void verify(attempt + 1), 1500)
+            return
+          }
+        }
+      } catch {
+        if (cancelled) return
+        if (attempt < 10) {
+          timer = setTimeout(() => void verify(attempt + 1), 1500)
+          return
+        }
+      }
+      if (!cancelled) {
+        setStatus('⏳ Confirmación pendiente. Revisa tu correo; no repitas el pago por este mensaje.')
+        setLoadingData(false)
+      }
     }
-
-    if (payment_id) {
-      fetchWithRetry(payment_id)
-    } else {
-      setLoadingData(false)
+    void verify()
+    return () => {
+      cancelled = true
+      controller.abort()
+      if (timer) clearTimeout(timer)
     }
-
   }, [searchParams])
-
-  const fetchWithRetry = async (payment_id: string, attempts = 0) => {
-
-    try {
-
-      const res = await fetch(`/api/payment-info?payment_id=${payment_id}`)
-      const data = await res.json()
-
-      console.log("PAYMENT DATA:", data)
-
-      if (data?.amount && data.amount > 0) {
-        setAmount(Number(data.amount))
-        setCampaign(data.campaign)
-        setLoadingData(false)
-        return
-      }
-
-      if (attempts < 10) {
-        setTimeout(() => {
-          fetchWithRetry(payment_id, attempts + 1)
-        }, 1500)
-      } else {
-        setLoadingData(false)
-      }
-
-    } catch (err) {
-      console.error("Error loading payment:", err)
-      setLoadingData(false)
-    }
-  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -81,10 +84,10 @@ export default function SuccessClient() {
           </p>
         )}
 
-        {!loadingData && (
+        {!loadingData && amount > 0 && (
           <>
             <div className="mb-4">
-              <p className="text-gray-500 text-sm">Monto pagado</p>
+              <p className="text-gray-500 text-sm">Monto de la donación</p>
               <p className="text-xl font-bold text-green-600">
                 ${amount.toLocaleString()}
               </p>

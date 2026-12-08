@@ -32,7 +32,6 @@ export async function POST(req: Request) {
   try {
 
     const body = await req.json()
-    console.log("BODY:", body)
 
     const parsed = paymentSchema.safeParse(body)
 
@@ -62,6 +61,7 @@ export async function POST(req: Request) {
       .from("campaigns")
       .select("id, status, user_email")
       .eq("id", campaign_id)
+      .eq("type", "crowdfunding")
       .maybeSingle()
 
     if (!campaign) {
@@ -122,7 +122,6 @@ const safeMessage = message
 }
     })
 
-    console.log("PAYMENT RESULT:", result)
 
 try {
 
@@ -154,6 +153,7 @@ try {
     // NO enviar notificaciones ni emails aquí.
     // Todo eso se maneja en el webhook cuando el pago está confirmado.
 
+    if (result.error) return NextResponse.json({ error: result.error }, { status: 502 })
     return NextResponse.json(result)
 
   } catch (error: any) {

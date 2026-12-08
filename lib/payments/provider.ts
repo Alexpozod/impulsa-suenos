@@ -1,4 +1,5 @@
 import { MercadoPagoConfig, Preference } from "mercadopago"
+import { randomBytes, createHash } from "node:crypto"
 
 const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN
 
@@ -103,6 +104,9 @@ async function createMercadoPagoPayment({
        🚀 CREAR PREFERENCE
     ========================= */
 
+    const receipt = randomBytes(32).toString("hex")
+    const receipt_hash = createHash("sha256").update(receipt).digest("hex")
+
     const preference = await mpPreference.create({
       body: {
         items: [
@@ -121,6 +125,7 @@ async function createMercadoPagoPayment({
 
         metadata: {
   campaign_id,
+  receipt_hash,
 
   donor_email: user_email, // 👈 ESTE ES EL FIX
 
@@ -142,7 +147,7 @@ async function createMercadoPagoPayment({
         notification_url: `${baseUrl}/api/webhook`,
 
         back_urls: {
-          success: `${baseUrl}/payment/success?amount=${total}`,
+          success: `${baseUrl}/payment/success?receipt=${receipt}`,
           failure: `${baseUrl}/payment/failure`,
           pending: `${baseUrl}/payment/pending`,
         },
