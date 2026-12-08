@@ -112,21 +112,29 @@ if (profileData?.phone?.startsWith('+')) {
           return
         }
 
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session?.access_token) throw new Error("Sesión inválida")
         const results = await Promise.all(
           campaigns.map(async (c: any) => {
-            const res = await fetch(`/api/campaign-analytics?campaign_id=${c.id}`)
+            const res = await fetch(`/api/campaign-analytics?campaign_id=${encodeURIComponent(c.id)}`, {
+              headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store"
+            })
             if (!res.ok) return null
             return res.json()
           })
         )
 
         const valid = results.filter(Boolean)
+        if (valid.length !== campaigns.length) {
+          setAnalytics(null)
+          return
+        }
 
         let total_donations = 0
         let total_amount = 0
         let refs = 0
         let conversionSum = 0
-        let sources: any = {}
+        let sources: any = Object.create(null)
 
         valid.forEach((a: any) => {
 

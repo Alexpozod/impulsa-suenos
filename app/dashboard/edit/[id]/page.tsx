@@ -37,10 +37,15 @@ export default function EditCampaign() {
       ? params.id[0]
       : params?.id
 
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user?.email || !id) {
+      router.push("/login")
+      return
+    }
     const { data, error } = await supabase
       .from("campaigns")
-      .select("*")
-      .eq("id", id)
+      .select("id,title,description,category,images,image_url")
+      .eq("id", id).eq("user_email", user.email.toLowerCase()).eq("type", "crowdfunding")
       .single()
 
     if (error || !data) {

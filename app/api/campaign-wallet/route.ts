@@ -13,21 +13,12 @@ export async function GET(req: Request) {
     /* =========================
        🔐 AUTH
     ========================= */
-    const authHeader = req.headers.get("authorization")
-
-    if (!authHeader) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 })
-    }
-
-    const token = authHeader.replace("Bearer ", "")
-
-    const { data: { user } } = await supabase.auth.getUser(token)
-
-    if (!user?.email) {
-      return NextResponse.json({ error: "invalid user" }, { status: 401 })
-    }
-
-    const user_email = user.email.toLowerCase()
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) return NextResponse.json({ error: "invalid session" }, { status: 401 })
+    const email = user.email.toLowerCase()
+    const user_email = email
 
     /* =========================
        📥 PARAMS
@@ -45,11 +36,12 @@ export async function GET(req: Request) {
     /* =========================
        🔐 VALIDAR PROPIEDAD
     ========================= */
-    const { data: campaign } = await supabase
+    const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
       .select("user_email")
-      .eq("id", campaign_id)
+      .eq("id", campaign_id).eq("type", "crowdfunding")
       .maybeSingle()
+    if (campaignError) return NextResponse.json({ error: "campaign_lookup_failed" }, { status: 503 })
 
     if (!campaign || campaign.user_email !== user_email) {
       return NextResponse.json(
@@ -58,20 +50,7 @@ export async function GET(req: Request) {
       )
     }
 
-    /* =========================
-       🔓 LIBERACIÓN AUTOMÁTICA (SAFE)
-    ========================= */
-    const cutoff = new Date(
-      Date.now() - 24 * 60 * 60 * 1000
-    ).toISOString()
-
-    await supabase
-      .from("financial_ledger")
-      .update({ status: "confirmed" })
-      .eq("flow_type", "in")
-      .eq("status", "pending")
-      .eq("campaign_id", campaign_id)
-      .lte("created_at", cutoff)
+    // GET is read-only. Funds release must be an authorized accounting operation.
 
     /* =========================
        💰 BALANCE REAL
@@ -86,7 +65,7 @@ export async function GET(req: Request) {
       pending: wallet.pending,
       totalIn: wallet.totalIn,
       totalOut: wallet.totalOut
-    })
+    }, { headers: { "Cache-Control": "private, no-store" } })
 
   } catch (error) {
     return NextResponse.json(

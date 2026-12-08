@@ -42,9 +42,9 @@ export async function GET() {
         status,
         created_at
       `)
-      .eq("status", "active")
+      .eq("status", "active").eq("type", "crowdfunding")
 
-    if (!campaigns) {
+    if (!campaigns || campaigns.length === 0) {
       return NextResponse.json([])
     }
 
@@ -54,6 +54,7 @@ export async function GET() {
     const { data: ledger } = await supabase
       .from("financial_ledger")
       .select("campaign_id, amount")
+      .in("campaign_id", campaigns.map(c => c.id))
       .eq("type", "payment")
       .eq("status", "confirmed")
 
