@@ -1,12 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { createClient } from "@supabase/supabase-js"
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
+import { supabase } from "@/src/lib/supabase"
 
 type AuditLog = {
   id: string
@@ -24,6 +19,8 @@ export default function AuditDashboard() {
   const [filter, setFilter] = useState("all")
   const [loading, setLoading] = useState(true)
   const [lastUpdate, setLastUpdate] = useState("")
+  const [realtimeConnected, setRealtimeConnected] = useState(false)
+  const [loadError, setLoadError] = useState("")
 
   /* =========================
      🔥 LOAD INICIAL
@@ -31,10 +28,15 @@ export default function AuditDashboard() {
   async function loadInitial() {
     try {
       setLoading(true)
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error("Sesión no válida")
+      const headers = { Authorization: `Bearer ${session.access_token}` }
       const [auditRes, systemRes] = await Promise.all([
-        fetch("/api/audit-log/list"),
-        fetch("/api/system-events/list")
+        fetch("/api/audit-log/list", { headers, cache: "no-store" }),
+        fetch("/api/system-events/list", { headers, cache: "no-store" })
       ])
+      if (!auditRes.ok || !systemRes.ok) throw new Error("No se pudieron consultar los registros")
+      setLoadError("")
 
       const auditData = await auditRes.json()
       const systemData = await systemRes.json()
@@ -69,7 +71,9 @@ setLastUpdate(
 )
 
   } catch (err) {
-  console.error("❌ audit load error:", err)
+  setLogs([])
+  setLoadError(err instanceof Error ? err.message : "Error de auditoría")
+  console.error("❌ audit load error")
 } finally {
   setLoading(false)
 }
@@ -96,16 +100,16 @@ setLastUpdate(
           table: "audit_logs"
         },
         (payload) => {
-          const newLog = payload.new as AuditLog
-
-          setLogs((prev) => [newLog, ...prev])
+          const row = payload.new as AuditLog
+          const newLog = { ...row, severity: row.metadata?.severity || "info" } as AuditLog
+          setLogs((prev) => [newLog, ...prev.filter(log => log.id !== newLog.id)])
 
           setLastUpdate(
             new Date().toLocaleTimeString()
           )
         }
       )
-      .subscribe()
+      .subscribe((status) => setRealtimeConnected(status === "SUBSCRIBED"))
 
     return () => {
   clearInterval(interval)
@@ -232,8 +236,8 @@ if (loading) {
 <div className="flex flex-wrap gap-3">
 
   <StatusBadge
-    color="green"
-    text="Realtime Audit Active"
+    color={realtimeConnected ? "green" : "yellow"}
+    text={realtimeConnected ? "Realtime Audit Active" : "Realtime pendiente"}
   />
 
   <StatusBadge
@@ -264,8 +268,8 @@ if (loading) {
 ">
 
   <LiveIndicator
-    color="green"
-    text="Supabase Realtime Connected"
+    color={realtimeConnected ? "green" : "yellow"}
+    text={realtimeConnected ? "Supabase Realtime Connected" : "Realtime no confirmado"}
   />
 
   <LiveIndicator
@@ -435,7 +439,8 @@ if (loading) {
 </div>
 
 {/* EMPTY */}
-{filtered.length === 0 && (
+{loadError && <div role="alert" className="bg-red-900/40 text-white p-4 rounded-xl">{loadError}</div>}
+{!loadError && filtered.length === 0 && (
 
   <div
     className="

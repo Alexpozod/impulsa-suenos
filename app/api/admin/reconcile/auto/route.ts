@@ -1,7 +1,7 @@
 import { requireCrowdfundingAdmin } from "@/lib/auth/requireCrowdfundingAdmin"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
-import { emitEvent } from "@/lib/events/eventBus"
+import { emitCrowdfundingAuditEvent as emitEvent } from "@/lib/events/crowdfundingAudit"
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,

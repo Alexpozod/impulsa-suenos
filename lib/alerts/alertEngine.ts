@@ -1,5 +1,5 @@
 import { evaluateCampaignRisk } from "@/lib/risk/riskEngine"
-import { emitEvent } from "@/lib/events/eventBus"
+import { emitCrowdfundingAuditEvent as emitEvent } from "@/lib/events/crowdfundingAudit"
 import { createClient } from "@supabase/supabase-js"
 
 const supabase = createClient(

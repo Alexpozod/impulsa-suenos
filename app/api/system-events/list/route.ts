@@ -1,3 +1,4 @@
+import { requireCrowdfundingAdmin } from "@/lib/auth/requireCrowdfundingAdmin"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
@@ -8,7 +9,9 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY as string
 )
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = await requireCrowdfundingAdmin(req)
+  if (denied) return denied
   try {
 
     const { data, error } = await supabase
@@ -21,7 +24,7 @@ export async function GET() {
 
     return NextResponse.json({
       logs: data || []
-    })
+    }, { headers: { "Cache-Control": "private, no-store" } })
 
   } catch (err) {
 
