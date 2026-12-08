@@ -1,5 +1,7 @@
 "use client"
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 export default function RiskAdminPage() {
@@ -33,7 +35,7 @@ export default function RiskAdminPage() {
 
     setError("")
 
-      const res = await fetch("/api/admin/risk")
+      const res = await crowdfundingAdminFetch("/api/admin/risk")
 
       if (!res.ok) {
         throw new Error("API error")

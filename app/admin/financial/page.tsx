@@ -1,5 +1,7 @@
 "use client"
 
+import { crowdfundingAdminFetch, downloadCrowdfundingAdminCSV } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 export default function FinancialDashboard() {
@@ -13,10 +15,8 @@ export default function FinancialDashboard() {
 
   const load = async () => {
     try {
-      const res = await fetch("/api/admin/finance")
+      const res = await crowdfundingAdminFetch("/api/admin/finance")
       const json = await res.json()
-
-      console.log("FINANCE DATA:", json) // 🔥 DEBUG CLAVE
 
       setData(json)
     } catch (err) {
@@ -43,12 +43,13 @@ export default function FinancialDashboard() {
           💳 Finanzas Plataforma
         </h1>
 
-        <a
-          href="/api/admin/export"
+        <button
+          type="button"
+          onClick={() => void downloadCrowdfundingAdminCSV("/api/admin/export")}
           className="bg-blue-600 px-4 py-2 rounded text-white"
         >
           📤 Exportar CSV
-        </a>
+        </button>
 
       </div>
 

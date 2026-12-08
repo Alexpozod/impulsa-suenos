@@ -16,7 +16,14 @@ export async function GET(req: Request) {
 
   try {
 
-    const { data, error } = await supabase
+    const params = new URL(req.url).searchParams
+    const from = params.get("from")
+    const to = params.get("to")
+    if ((from && !Number.isFinite(Date.parse(from))) || (to && !Number.isFinite(Date.parse(to))) ||
+        (from && to && Date.parse(from) > Date.parse(to))) {
+      return NextResponse.json({ error: "invalid_date_range" }, { status: 400 })
+    }
+    let query = supabase
       .from("financial_ledger")
       .select(`
         *,
@@ -25,7 +32,9 @@ export async function GET(req: Request) {
         )
       `)
       .order("created_at", { ascending: false })
-
+    if (from) query = query.gte("created_at", new Date(from).toISOString())
+    if (to) query = query.lte("created_at", new Date(to).toISOString())
+    const { data, error } = await query
     if (error) throw error
 
     const rows = (data || []).map((l: any) => {
@@ -56,12 +65,13 @@ export async function GET(req: Request) {
       }
     })
 
-    const parser = new Parser()
+    const parser = new Parser({ fields: ["Fecha","Tipo","Flow","Campaña","Usuario","Debe","Haber","Moneda","Proveedor","PaymentID","Descripción"] })
     const csv = parser.parse(rows)
 
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv",
+        "Cache-Control": "private, no-store",
         "Content-Disposition": "attachment; filename=impulsasuenos_contabilidad.csv"
       }
     })

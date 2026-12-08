@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from 'react'
 import { supabase } from '@/src/lib/supabase'
 
@@ -44,7 +46,7 @@ export default function AdminCampaigns() {
     try {
       setLoading(true)
 
-      const res = await fetch(`/api/admin/campaigns?status=${statusFilter}`)
+      const res = await crowdfundingAdminFetch(`/api/admin/campaigns?status=${statusFilter}`)
       const json = await res.json()
 
       // 🔥 FIX CRÍTICO (ANTES ESTABA MAL)

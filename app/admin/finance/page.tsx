@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch, downloadCrowdfundingAdminCSV } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 import { useAdminFinancialDashboard } from "@/app/hooks/useAdminFinancialDashboard"
 import {
@@ -30,7 +32,7 @@ export default function FinanceAdminPage() {
 
   const loadTop = async () => {
     try {
-      const res = await fetch("/api/admin/top-campaigns")
+      const res = await crowdfundingAdminFetch("/api/admin/top-campaigns")
       const data = await res.json()
       setTopCampaigns(Array.isArray(data) ? data : [])
     } catch (e) {
@@ -41,7 +43,7 @@ export default function FinanceAdminPage() {
 
   const loadBalances = async () => {
     try {
-      const res = await fetch("/api/admin/campaign-balances")
+      const res = await crowdfundingAdminFetch("/api/admin/campaign-balances")
       const data = await res.json()
       setBalances(Array.isArray(data) ? data : [])
     } catch (e) {
@@ -52,7 +54,7 @@ export default function FinanceAdminPage() {
 
   const loadProfit = async () => {
     try {
-      const res = await fetch("/api/admin/campaign-profit")
+      const res = await crowdfundingAdminFetch("/api/admin/campaign-profit")
       const data = await res.json()
       setProfitRanking(Array.isArray(data?.ranking) ? data.ranking : [])
       setUnhealthyCampaigns(Array.isArray(data?.unhealthy) ? data.unhealthy : [])
@@ -186,7 +188,7 @@ export default function FinanceAdminPage() {
             onClick={() => {
               const from = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
               const to = new Date().toISOString()
-              window.open(`/api/admin/export?from=${from}&to=${to}`)
+              void downloadCrowdfundingAdminCSV(`/api/admin/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
             }}
             className="
   bg-emerald-500
@@ -207,7 +209,7 @@ export default function FinanceAdminPage() {
           </button>
 
           <button
-            onClick={() => window.open(`/api/admin/export`)}
+            onClick={() => void downloadCrowdfundingAdminCSV('/api/admin/export')}
             className="
   bg-slate-800
   hover:bg-slate-700

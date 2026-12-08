@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 /* =========================
@@ -34,16 +36,8 @@ export default function WalletAdminPage() {
 
   try {
 
-    const res = await fetch("/api/admin/wallets/reconcile", {
-  method: "POST"
-})
-
-    const data = await res.json()
-
-    console.log("REBUILD:", data)
-
-    await loadWallets()
-    await loadWalletUsers()
+    // Do not enable balance-changing bulk repair before its accounting review.
+    alert("Reconstrucción de billeteras pendiente de validación contable.")
 
   } catch (e) {
 
@@ -57,7 +51,7 @@ export default function WalletAdminPage() {
   ========================= */
   const loadWallets = async () => {
     try {
-      const res = await fetch("/api/admin/wallets")
+      const res = await crowdfundingAdminFetch("/api/admin/wallets")
       const data = await res.json()
 
       if (Array.isArray(data)) {
@@ -81,7 +75,7 @@ export default function WalletAdminPage() {
   ========================= */
   const loadDistribution = async () => {
     try {
-      const res = await fetch("/api/admin/wallets/distribution")
+      const res = await crowdfundingAdminFetch("/api/admin/wallets/distribution")
       const data = await res.json()
       setDistribution(data || {})
     } catch (e) {
@@ -95,7 +89,7 @@ export default function WalletAdminPage() {
   ========================= */
   const loadWalletUsers = async () => {
     try {
-      const res = await fetch("/api/admin/wallets/users")
+      const res = await crowdfundingAdminFetch("/api/admin/wallets/users")
       const data = await res.json()
 
       const users = Array.isArray(data?.users) ? data.users : []

@@ -1,5 +1,7 @@
 "use client"
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 export default function AlertsDashboard() {
@@ -7,6 +9,7 @@ export default function AlertsDashboard() {
   const [alerts, setAlerts] = useState<any[]>([])
   const [severity, setSeverity] = useState("")
   const [status, setStatus] = useState("open")
+  const [error, setError] = useState("")
 
   const loadAlerts = async () => {
     let url = `/api/admin/alerts?status=${status}`
@@ -15,10 +18,16 @@ export default function AlertsDashboard() {
       url += `&severity=${severity}`
     }
 
-    const res = await fetch(url)
-    const data = await res.json()
-
-    setAlerts(data || [])
+    try {
+      const res = await crowdfundingAdminFetch(url)
+      const data = await res.json()
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida")
+      setAlerts(data)
+      setError("")
+    } catch {
+      setAlerts([])
+      setError("No se pudieron consultar las alertas")
+    }
   }
 
   useEffect(() => {
@@ -26,12 +35,15 @@ export default function AlertsDashboard() {
   }, [severity, status])
 
   const resolveAlert = async (id: string) => {
-    await fetch("/api/admin/alerts/resolve", {
-      method: "POST",
-      body: JSON.stringify({ id })
-    })
-
-    loadAlerts()
+    try {
+      await crowdfundingAdminFetch("/api/admin/alerts/resolve", {
+        method: "POST",
+        body: JSON.stringify({ id })
+      })
+      await loadAlerts()
+    } catch {
+      setError("No se pudo resolver la alerta")
+    }
   }
 
   return (
@@ -230,7 +242,8 @@ export default function AlertsDashboard() {
       {/* LISTA */}
       <div className="space-y-4">
 
-{alerts.length === 0 && (
+{error && <p role="alert" className="text-red-400">{error}</p>}
+{!error && alerts.length === 0 && (
 
   <div
     className="

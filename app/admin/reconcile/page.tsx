@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 export default function ReconcilePage() {
@@ -22,7 +24,7 @@ export default function ReconcilePage() {
 
   const load = async () => {
     try {
-      const res = await fetch("/api/admin/reconcile")
+      const res = await crowdfundingAdminFetch("/api/admin/reconcile")
       const json = await res.json()
       setData(json)
       setLastUpdate(
@@ -41,17 +43,8 @@ export default function ReconcilePage() {
   ========================= */
   const reprocessPayment = async (payment_id: string) => {
     try {
-      const res = await fetch("/api/admin/reconcile/auto", {
-        method: "POST",
-        body: JSON.stringify({ payment_id })
-      })
-
-      if (res.ok) {
-        alert("✅ Pago reprocesado")
-        load()
-      } else {
-        alert("❌ Error reprocesando pago")
-      }
+      // The existing auto endpoint is GET-only and is not a payment reprocessor.
+      alert("Reprocesamiento de pago no disponible: requiere revisión financiera individual.")
     } catch (err) {
       console.error(err)
     }

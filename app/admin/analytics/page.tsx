@@ -1,5 +1,7 @@
 "use client"
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 export default function AdminAnalyticsPage() {
@@ -24,7 +26,7 @@ export default function AdminAnalyticsPage() {
 
     try {
 
-      const res = await fetch(
+      const res = await crowdfundingAdminFetch(
   `/api/admin/analytics?range=${range}`
 )
 

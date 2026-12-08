@@ -1,20 +1,26 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from 'react'
 
 export default function AdminCampaignUpdatesPage() {
 
   const [updates, setUpdates] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
   const load = async () => {
     try {
-      const res = await fetch('/api/admin/campaign-updates')
+      const res = await crowdfundingAdminFetch('/api/admin/campaign-updates')
       const data = await res.json()
-      setUpdates(data || [])
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida")
+      setUpdates(data)
+      setError("")
     } catch (err) {
       console.error(err)
       setUpdates([])
+      setError("No se pudieron consultar las actualizaciones")
     } finally {
       setLoading(false)
     }
@@ -25,21 +31,29 @@ export default function AdminCampaignUpdatesPage() {
   }, [])
 
   const approve = async (id: string) => {
-    await fetch('/api/admin/campaign-updates', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, action: 'approve' })
-    })
-    load()
+    try {
+      await crowdfundingAdminFetch('/api/admin/campaign-updates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'approve' })
+      })
+      await load()
+    } catch {
+      setError("No se pudo completar la operación")
+    }
   }
 
   const reject = async (id: string) => {
-    await fetch('/api/admin/campaign-updates', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, action: 'reject' })
-    })
-    load()
+    try {
+      await crowdfundingAdminFetch('/api/admin/campaign-updates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'reject' })
+      })
+      await load()
+    } catch {
+      setError("No se pudo completar la operación")
+    }
   }
 
   if (loading) {
@@ -53,7 +67,8 @@ export default function AdminCampaignUpdatesPage() {
         🛡️ Cambios pendientes de campañas
       </h1>
 
-      {updates.length === 0 && (
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {!error && updates.length === 0 && (
         <p className="text-gray-400">
           No hay cambios pendientes
         </p>

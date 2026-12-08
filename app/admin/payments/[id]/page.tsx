@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 
@@ -24,7 +26,7 @@ export default function PaymentDetailPage() {
 
     try {
 
-      const res = await fetch(
+      const res = await crowdfundingAdminFetch(
         `/api/admin/payments?id=${id}`
       )
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { crowdfundingAdminFetch } from "@/lib/auth/crowdfundingAdminFetch"
+
 import { useEffect, useState } from "react"
 
 type Event = {
@@ -15,6 +17,7 @@ export default function AdminEventsPage() {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [lastUpdate, setLastUpdate] = useState("")
+  const [error, setError] = useState("")
 
   useEffect(() => {
 
@@ -30,13 +33,17 @@ export default function AdminEventsPage() {
 
   const load = async () => {
     try {
-      const res = await fetch("/api/admin/events")
+      const res = await crowdfundingAdminFetch("/api/admin/events")
       const data = await res.json()
-      setEvents(data || [])
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida")
+      setEvents(data)
+      setError("")
       setLastUpdate(
   new Date().toLocaleTimeString()
 )
     } catch (err) {
+      setEvents([])
+      setError("No se pudieron consultar los eventos")
       console.error("Error cargando eventos", err)
     } finally {
       setLoading(false)
@@ -217,7 +224,8 @@ export default function AdminEventsPage() {
 </div>
 
             {/* EMPTY */}
-{events.length === 0 && (
+{error && <p role="alert" className="text-red-400">{error}</p>}
+{!error && events.length === 0 && (
 
   <div
     className="
