@@ -1,3 +1,4 @@
+import { requireCrowdfundingAdmin } from "@/lib/auth/requireCrowdfundingAdmin"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { Parser } from "json2csv"
@@ -10,6 +11,9 @@ const supabase = createClient(
 )
 
 export async function GET(req: Request) {
+  const crowdfundingAdminDenied = await requireCrowdfundingAdmin(req)
+  if (crowdfundingAdminDenied) return crowdfundingAdminDenied
+
   try {
 
     const { searchParams } = new URL(req.url)

@@ -1,6 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { supabase } from '@/src/lib/supabase'
+
+async function adminFetch(path: string, init: RequestInit = {}) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) throw new Error("Sesión no válida")
+  const headers = new Headers(init.headers)
+  headers.set("Authorization", `Bearer ${session.access_token}`)
+  return fetch(path, { ...init, headers })
+}
 
 export default function AdminUsers() {
 
@@ -20,7 +29,8 @@ export default function AdminUsers() {
 
   const load = async () => {
     try {
-      const res = await fetch('/api/admin/users')
+      const res = await adminFetch('/api/admin/users')
+      if (!res.ok) throw new Error("No autorizado o error cargando usuarios")
       const data = await res.json()
       setUsers(data || [])
     } catch (err) {
@@ -40,7 +50,7 @@ export default function AdminUsers() {
     setCreating(true)
 
     try {
-  const res = await fetch('/api/admin/users/create', {
+  const res = await adminFetch('/api/admin/users/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, role })
@@ -75,7 +85,7 @@ export default function AdminUsers() {
     setLoadingId(user_id)
 
     try {
-      const res = await fetch('/api/admin/users', {
+      const res = await adminFetch('/api/admin/users', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ user_id, role })

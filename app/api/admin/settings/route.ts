@@ -1,3 +1,4 @@
+import { requireCrowdfundingAdmin } from "@/lib/auth/requireCrowdfundingAdmin"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { requireAdmin } from "@/lib/auth/requireAdmin"
@@ -11,6 +12,9 @@ const supabase = createClient(
    📥 GET CONFIG REAL
 ========================= */
 export async function GET(req: Request) {
+  const crowdfundingAdminDenied = await requireCrowdfundingAdmin(req)
+  if (crowdfundingAdminDenied) return crowdfundingAdminDenied
+
   try {
 
     await requireAdmin(req)
@@ -38,6 +42,9 @@ export async function GET(req: Request) {
    💾 GUARDAR CONFIG
 ========================= */
 export async function POST(req: Request) {
+  const crowdfundingAdminDenied = await requireCrowdfundingAdmin(req)
+  if (crowdfundingAdminDenied) return crowdfundingAdminDenied
+
   try {
 
     await requireAdmin(req)
