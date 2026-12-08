@@ -87,6 +87,21 @@ jobs:
         run: |
           set -o pipefail
           npx --no-install tsc --noEmit 2>&1 | tee dependency-review/typescript.log
+      - name: Inspect UUID imports and test Mercado Pago 2.x with simulated transport
+        run: |
+          grep -R -n -E "require\\(['\"]uuid['\"]\\)|from ['\"]uuid['\"]|uuid_[0-9]+\\.v[0-9]" node_modules/mercadopago --include='*.js' > dependency-review/mercadopago-uuid-usage.txt || true
+          node scripts/dependency-review-mp-mock.cjs
+      - name: Evaluate Mercado Pago 3.7.0 separately
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact mercadopago@3.7.0
+          cp package.json dependency-review/mp3-package.json
+          cp package-lock.json dependency-review/mp3-lock.json
+          npm audit --json > dependency-review/mp3-audit.json || true
+          node -e 'const a=require("./dependency-review/mp3-audit.json");if(!a.metadata?.vulnerabilities)throw Error("Missing audit report");console.log(JSON.stringify(a.metadata.vulnerabilities))'
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/dependency-review-mp-mock.cjs
+          set -o pipefail
+          npx --no-install tsc --noEmit 2>&1 | tee dependency-review/mp3-typescript.log
       - name: Preserve candidate and audit reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
