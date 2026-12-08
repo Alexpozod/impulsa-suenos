@@ -110,6 +110,7 @@ async function createMercadoPagoPayment({
             id: "donation",
             title: "Donación ImpulsaSueños",
             quantity: 1,
+            currency_id: "CLP",
             unit_price: total,
           },
         ],

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server"
 import { MercadoPagoConfig, Payment } from "mercadopago"
 import { createClient } from "@supabase/supabase-js"
+import { verifyMercadoPagoPaymentSignature } from "@/lib/payments/verifyMercadoPagoPaymentSignature"
+
+export const runtime = "nodejs"
 
 import { sendAlert } from "@/lib/alerts/sendAlert"
 import { sendNotification } from "@/lib/notifications/sendNotification"
@@ -24,33 +27,27 @@ export async function POST(req: Request) {
 
     console.log("🔥 WEBHOOK HIT")
 
-    const rawBody = await req.text()
-
-    const signature = req.headers.get("x-signature")
-
-if (!signature) {
-  console.warn("❌ Missing webhook signature")
-  return NextResponse.json({ error: "invalid signature" }, { status: 401 })
-}
-
-    let body: any = {}
-    try { body = JSON.parse(rawBody) } catch {}
-
+    const secret = process.env.WEBHOOK_SECRET
+    if (!secret) {
+      console.error("Crowdfunding webhook secret missing")
+      return NextResponse.json({ error: "webhook_not_configured" }, { status: 503 })
+    }
     const url = new URL(req.url)
+    const paymentId = verifyMercadoPagoPaymentSignature(url, req.headers, secret)
+    if (!paymentId) {
+      return NextResponse.json({ error: "invalid_signature" }, { status: 401 })
+    }
 
-    let paymentId =
-      url.searchParams.get("data.id") ||
-      url.searchParams.get("id") ||
-      body?.data?.id ||
-      body?.id ||
-      null
-
-    if (!paymentId) return NextResponse.json({ ok: true })
-
-      if (!/^\d+$/.test(String(paymentId))) {
-  console.warn("❌ Invalid payment id")
-  return NextResponse.json({ ok: true })
-}
+    const rawBody = await req.text()
+    let body: any
+    try { body = JSON.parse(rawBody) } catch {
+      return NextResponse.json({ error: "invalid_payload" }, { status: 400 })
+    }
+    const topic = url.searchParams.get("type") || body?.type
+    if (topic && topic !== "payment") return NextResponse.json({ ok: true })
+    if (body?.data?.id != null && String(body.data.id) !== paymentId) {
+      return NextResponse.json({ error: "payment_id_mismatch" }, { status: 400 })
+    }
 
     console.log("🆔 PAYMENT ID:", paymentId)
 
@@ -110,16 +107,30 @@ if (!signature) {
       return NextResponse.json({ ok: true })
     }
 
-    const total = Number(payment.transaction_amount || 0)
-    const tip = Number(payment.metadata?.tip || 0)
+    const total = Number(payment.transaction_amount)
+    const tip = Number(payment.metadata?.tip ?? 0)
     const donation = total - tip
+    const expectedDonation = Number(payment.metadata?.amount)
 
-    if (donation <= 0) {
-      console.warn("⚠️ donation inválida")
-      return NextResponse.json({ ok: true })
+    if (payment.currency_id !== "CLP" ||
+        !Number.isSafeInteger(total) || !Number.isSafeInteger(tip) ||
+        !Number.isSafeInteger(expectedDonation) ||
+        tip < 0 || tip > 1000000 || donation < 100 || donation > 10000000 ||
+        expectedDonation !== donation) {
+      console.error("Crowdfunding payment amount or currency validation failed")
+      return NextResponse.json({ error: "payment_amount_mismatch" }, { status: 422 })
     }
 
     const campaign_id = payment.metadata?.campaign_id
+    if (typeof campaign_id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaign_id) ||
+        payment.external_reference !== campaign_id) {
+      return NextResponse.json({ error: "campaign_reference_mismatch" }, { status: 422 })
+    }
+    if (existingPayment && (existingPayment.campaign_id !== campaign_id ||
+        Number(existingPayment.amount) !== donation || Number(existingPayment.tip ?? 0) !== tip)) {
+      return NextResponse.json({ error: "existing_payment_mismatch" }, { status: 409 })
+    }
     const donor_email =
   payment.metadata?.donor_email ||
   payment.payer?.email ||
@@ -129,11 +140,11 @@ if (!signature) {
     // 🔥 OBTENER CAMPAÑA (ANTES DE USAR creator_email)
 const { data: campaign } = await supabase
   .from("campaigns")
-  .select("title, user_email")
+  .select("title, user_email, type")
   .eq("id", campaign_id)
   .maybeSingle()
 
-if (!campaign_id || !campaign?.user_email) {
+if (!campaign?.user_email || campaign.type !== "crowdfunding") {
   console.warn("⚠️ metadata incompleta")
   return NextResponse.json({ ok: true })
 }
@@ -145,14 +156,12 @@ const campaignTitle = campaign.title || "Tu campaña"
     const referrer =
       payment.metadata?.referrer ||
       payment.metadata?.ref ||
-      body?.metadata?.ref ||
       dbRef ||
       null
 
     const source =
       payment.metadata?.traffic_source ||
       payment.metadata?.source ||
-      body?.metadata?.source ||
       dbSource ||
       "direct"
 
@@ -242,7 +251,10 @@ const campaignTitle = campaign.title || "Tu campaña"
       notified: false
     })
 
-  console.log("🔥 PAYMENT INSERT ERROR:", insertError)
+  if (insertError && insertError.code !== "23505") {
+    console.error("Crowdfunding payment insert failed", insertError.code)
+    return NextResponse.json({ error: "payment_insert_failed" }, { status: 503 })
+  }
 }
 
     await supabase.rpc("advisory_lock", {
@@ -278,6 +290,18 @@ const campaignTitle = campaign.title || "Tu campaña"
 
     console.log("✅ PAYMENT YA EXISTÍA")
 
+    const { data: existingLedger, error: ledgerError } = await supabase
+      .from("financial_ledger").select("type,campaign_id,amount,status")
+      .eq("payment_id", String(paymentId))
+    const expectedTypes = ["payment", "fee_mp", "fee_platform", "fee_platform_iva", "tip", "creator_net"]
+    const complete = !ledgerError && expectedTypes.every(type =>
+      existingLedger?.some(row => row.type === type && row.campaign_id === campaign_id && row.status === "confirmed" &&
+        (type !== "payment" || Number(row.amount) === donation) &&
+        (type !== "tip" || Number(row.amount) === tip))
+    )
+    if (!complete) {
+      return NextResponse.json({ error: "ledger_verification_failed" }, { status: 503 })
+    }
     await syncWallet(creator_email)
 
   } else {
@@ -295,7 +319,7 @@ const campaignTitle = campaign.title || "Tu campaña"
       data: { paymentId, error }
     })
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ error: "payment_processing_failed" }, { status: 503 })
   }
 }
    
@@ -414,6 +438,6 @@ return NextResponse.json({ ok: true })
       data: { error }
     })
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ error: "webhook_processing_failed" }, { status: 503 })
   }
 }

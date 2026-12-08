@@ -15,8 +15,8 @@ const supabase = createClient(
    🔥 SCHEMA PRO (EXTENDIDO)
 ========================= */
 const paymentSchema = z.object({
-  amount: z.number().positive().min(100).max(10000000),
-  tip: z.number().min(0).max(1000000).optional(),
+  amount: z.number().int().positive().min(100).max(10000000),
+  tip: z.number().int().min(0).max(1000000).optional(),
   campaign_id: z.string().min(1),
 
   user_email: z.string().email(),
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       )
     }
 
-    if (campaign.status === "frozen") {
+    if (campaign.status !== "active") {
       return NextResponse.json(
         { error: "campaign_frozen" },
         { status: 403 }
