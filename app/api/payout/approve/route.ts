@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js"
 
 import { emitEvent } from "@/lib/events/eventBus"
 import { evaluateCampaignRisk } from "@/lib/risk/riskEngine"
-import { canAccess } from "@/lib/auth/rbac"
 import { evaluateFraudAlert } from "@/lib/alerts/alertEngine"
 import { enforceRiskActions } from "@/lib/security/enforceRisk"
 import { reconcileCampaign } from "@/lib/finance/reconcilePayments"
@@ -22,32 +21,30 @@ export async function POST(req: Request) {
   try {
     const { payout_id } = await req.json()
 
-    if (!payout_id) {
+    if (typeof payout_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payout_id)) {
       return NextResponse.json({ error: "payout_id requerido" }, { status: 400 })
     }
 
-    const authHeader = req.headers.get("authorization")
-    if (!authHeader) {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
 
-    const token = authHeader.replace("Bearer ", "")
-    const { data: { user } } = await supabase.auth.getUser(token)
-
-    if (!user) {
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) {
       return NextResponse.json({ error: "invalid session" }, { status: 401 })
     }
 
-    // 🔐 ROLE DESDE DB (correcto)
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", user.email)
       .maybeSingle()
 
-    const userRole = profile?.role || "user"
-
-    if (!canAccess(userRole, "payout.approve")) {
+    if (adminError) {
+      return NextResponse.json({ error: "authorization_failed" }, { status: 500 })
+    }
+    if (!admin) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
@@ -89,7 +86,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, message: "already processed" })
     }
 
-    if (payout.amount <= 0) {
+    if (payout.status !== "pending") {
+      return NextResponse.json({ error: "invalid_status" }, { status: 409 })
+    }
+
+    if (!Number.isFinite(Number(payout.amount)) || Number(payout.amount) <= 0) {
       return NextResponse.json({ error: "invalid_amount" }, { status: 400 })
     }
 

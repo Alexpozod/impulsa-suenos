@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
-import { canAccess } from "@/lib/auth/rbac"
-import { logToDB, logErrorToDB } from "@/lib/logToDB"
-import { sendAlert } from "@/lib/alerts/sendAlert"
-
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -12,73 +8,37 @@ const supabase = createClient(
 
 export async function POST(req: Request) {
   try {
-    const { payment_id, campaign_id, amount, reason } = await req.json()
-
-    if (!payment_id || !campaign_id || !amount) {
-      return NextResponse.json({ error: "missing data" }, { status: 400 })
-    }
-
-    /* =========================
-       🔐 AUTH
-    ========================= */
-    const authHeader = req.headers.get("authorization")
-
-    if (!authHeader) {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
 
-    const token = authHeader.replace("Bearer ", "")
-    const { data: { user } } = await supabase.auth.getUser(token)
-
-    if (!user) {
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) {
       return NextResponse.json({ error: "invalid session" }, { status: 401 })
     }
 
-    const role = user.user_metadata?.role || "user"
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", user.email)
+      .maybeSingle()
 
-    if (!canAccess(role, "refund.execute")) {
+    if (adminError) {
+      return NextResponse.json({ error: "authorization_failed" }, { status: 500 })
+    }
+    if (!admin) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
-    /* =========================
-       🔥 RPC REFUND
-    ========================= */
-    const { data, error } = await supabase.rpc("process_refund_atomic", {
-      p_payment_id: payment_id,
-      p_campaign_id: campaign_id,
-      p_amount: amount,
-      p_reason: reason || "manual_refund"
-    })
-
-    if (error) {
-      await logErrorToDB("refund_error", error)
-
-      await sendAlert({
-        title: "ERROR REFUND",
-        message: "Fallo en refund",
-        data: { payment_id }
-      })
-
-      return NextResponse.json({ error: "refund_failed" }, { status: 500 })
-    }
-
-    await logToDB("info", "refund_processed", {
-      payment_id,
-      campaign_id,
-      amount
-    })
-
-    return NextResponse.json({
-      ok: true,
-      result: data
-    })
-
-  } catch (error) {
-    await logErrorToDB("refund_fatal", error)
-
+    // The legacy refund RPC depends on absent relations.
+    // Keep this route closed until the provider refund and ledger
+    // reconciliation workflow is reviewed and tested end to end.
     return NextResponse.json(
-      { error: "refund_error" },
-      { status: 500 }
+      { error: "refund_temporarily_unavailable" },
+      { status: 503 }
     )
+  } catch {
+    return NextResponse.json({ error: "refund_error" }, { status: 500 })
   }
 }

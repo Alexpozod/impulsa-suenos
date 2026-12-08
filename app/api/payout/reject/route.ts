@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
-import { canAccess } from "@/lib/auth/rbac"
 import { logError, logInfo } from "@/lib/logger-api"
 import { logToDB, logErrorToDB } from "@/lib/logToDB"
 import { sendAlert } from "@/lib/alerts/sendAlert"
@@ -18,31 +17,30 @@ export async function POST(req: Request) {
     const body = await req.json()
     const payout_id = body?.payout_id
 
-    if (!payout_id) {
+    if (typeof payout_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payout_id)) {
       return NextResponse.json({ error: "payout_id requerido" }, { status: 400 })
     }
 
-    const authHeader = req.headers.get("authorization")
-    if (!authHeader) {
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     }
 
-    const token = authHeader.replace("Bearer ", "")
-    const { data: { user } } = await supabase.auth.getUser(token)
-
-    if (!user) {
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) {
       return NextResponse.json({ error: "invalid session" }, { status: 401 })
     }
 
-    const { data: profile } = await supabase
-  .from("profiles")
-  .select("role")
-  .eq("id", user.id)
-  .maybeSingle()
+    const { data: admin, error: adminError } = await supabase
+      .from("admin_users")
+      .select("email")
+      .eq("email", user.email)
+      .maybeSingle()
 
-const role = profile?.role || "user"
-
-    if (!canAccess(role, "payout.reject")) {
+    if (adminError) {
+      return NextResponse.json({ error: "authorization_failed" }, { status: 500 })
+    }
+    if (!admin) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
@@ -64,6 +62,9 @@ const role = profile?.role || "user"
     }
 
     const amount = Number(payout.amount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "invalid_amount" }, { status: 400 })
+    }
 
     /* =========================
        👤 CAMPAÑA
