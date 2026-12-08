@@ -193,7 +193,7 @@ export default function CampaignDetail() {
     : 0
 
 const rawOrganizer =
-  campaign.user_email?.split("@")[0] || "organizador"
+  campaign.organizer_name || ""
 
 const cleanOrganizer = rawOrganizer
   .replace(/[0-9]/g, "")

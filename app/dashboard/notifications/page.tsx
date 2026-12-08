@@ -23,20 +23,31 @@ export default function NotificationsPage() {
     })
 
     const data = await res.json()
-    setNotifications(data || [])
+    if (!res.ok || !Array.isArray(data)) {
+      setLoading(false)
+      alert("No se pudieron cargar las notificaciones")
+      return
+    }
+    setNotifications(data)
     setLoading(false)
   }
 
   const markAsRead = async (id: string) => {
-    await fetch('/api/notifications', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
-    })
-
-    setNotifications(prev =>
-      prev.map(n => n.id === id ? { ...n, read: true } : n)
-    )
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error("Sesión inválida")
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ id })
+      })
+      if (!res.ok) throw new Error("No se pudo marcar la notificación")
+      setNotifications(prev =>
+        prev.map(n => n.id === id ? { ...n, read: true } : n)
+      )
+    } catch {
+      alert("No se pudo marcar la notificación como leída")
+    }
   }
 
   /* =========================

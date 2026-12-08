@@ -38,8 +38,10 @@ export async function GET(req: Request) {
 
     const { data: campaign, error } = await supabase
       .from("campaigns")
-      .select("*")
+      .select("id,title,description,goal_amount,image_url,images,status,created_at,user_email,risk_score")
       .eq("id", id)
+      .eq("type", "crowdfunding")
+      .eq("status", "active")
       .maybeSingle()
 
     if (error || !campaign) {
@@ -64,24 +66,12 @@ export async function GET(req: Request) {
     ========================= */
     const { data: donations } = await supabase
       .from("financial_ledger")
-      .select("amount, user_email, created_at")
+      .select("amount, created_at")
       .eq("campaign_id", id)
       .eq("type", "payment")
       .eq("status", "confirmed")
       .order("created_at", { ascending: false })
       .limit(10)
-
-    /* =========================
-       ⚠️ CAMBIOS PENDIENTES
-    ========================= */
-    const { data: pending } = await supabase
-      .from("campaign_updates")
-      .select("*")
-      .eq("campaign_id", id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
 
     /* =========================
        🖼️ IMÁGENES
@@ -102,12 +92,17 @@ export async function GET(req: Request) {
     )
 
     return NextResponse.json({
-      ...campaign,
+      id: campaign.id,
+      title: campaign.title,
+      description: campaign.description,
+      image_url: campaign.image_url,
+      status: campaign.status,
+      created_at: campaign.created_at,
+      organizer_name: (campaign.user_email || "").split("@")[0].replace(/[0-9]/g, "").replace(/[._-]/g, " ").trim(),
       current_amount,
       goal_amount: Number(campaign.goal_amount || 0),
       donations: donations || [],
       images,
-      pending_update: pending || null,
       trust_score
     })
 

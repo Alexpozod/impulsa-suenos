@@ -147,26 +147,22 @@ if (type === "donation_sent") {
 ========================= */
 export async function POST(req: Request) {
   try {
-
-    const body = await req.json()
+    const token = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !user?.email) return NextResponse.json({ error: "invalid session" }, { status: 401 })
+    const body = await req.json().catch(() => null)
     const id = body?.id
-
-    if (!id) {
-      return NextResponse.json({ error: "id requerido" }, { status: 400 })
+    if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json({ error: "invalid id" }, { status: 400 })
     }
-
-    const { error } = await supabase
-      .from("notifications")
-      .update({ read: true })
-      .eq("id", id)
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
+    const { data, error } = await supabase.from("notifications")
+      .update({ read: true }).eq("id", id).eq("user_email", user.email)
+      .select("id").maybeSingle()
+    if (error) return NextResponse.json({ error: "notification_update_failed" }, { status: 500 })
+    if (!data) return NextResponse.json({ error: "not found" }, { status: 404 })
     return NextResponse.json({ ok: true })
-
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: "internal_error" }, { status: 500 })
   }
 }

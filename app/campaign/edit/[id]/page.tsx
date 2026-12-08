@@ -22,8 +22,18 @@ export default function EditCampaign() {
   const load = async () => {
   try {
 
-    const res = await fetch(`/api/campaign/${id}`)
-    const data = await res.json()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user?.email || typeof id !== "string") {
+      router.push("/login")
+      return
+    }
+    const { data, error } = await supabase.from("campaigns").select("id,title,description,images,image_url")
+      .eq("id", id).eq("user_email", user.email.toLowerCase()).eq("type", "crowdfunding").maybeSingle()
+    if (error || !data) {
+      alert("Campaña no disponible")
+      router.push("/dashboard/campaigns")
+      return
+    }
 
     setCampaign(data)
 

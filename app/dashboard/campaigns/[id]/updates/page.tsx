@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useParams } from "next/navigation"
+import { supabase } from "@/src/lib/supabase"
 
 export default function CampaignUpdatesPage() {
 
@@ -30,10 +31,16 @@ export default function CampaignUpdatesPage() {
 
     try {
 
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        alert("Debes iniciar sesión")
+        return
+      }
       const res = await fetch("/api/campaign-updates", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`
         },
         body: JSON.stringify({
           campaign_id: id,
@@ -56,9 +63,9 @@ export default function CampaignUpdatesPage() {
     } catch (err) {
       console.error("ERROR FETCH:", err)
       alert("Error de conexión")
+    } finally {
+      setLoading(false)
     }
-
-    setLoading(false)
   }
 
   return (

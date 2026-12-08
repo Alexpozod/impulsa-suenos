@@ -18,6 +18,11 @@ export async function GET(req: Request) {
       return NextResponse.json([], { status: 200 })
     }
 
+    const { data: visible, error: visibleError } = await supabase
+      .from("campaigns").select("id").eq("id", campaign_id)
+      .eq("type", "crowdfunding").eq("status", "active").maybeSingle()
+    if (visibleError) return NextResponse.json({ error: "campaign_lookup_failed" }, { status: 503 })
+    if (!visible) return NextResponse.json([])
     /* =========================
        🔥 1. TRAER LEDGER
     ========================= */
@@ -102,9 +107,7 @@ export async function GET(req: Request) {
         metadata: {
           donor_name: donorName,
           message: message
-        },
-
-        payment_id: d.payment_id
+        }
       }
     })
 
