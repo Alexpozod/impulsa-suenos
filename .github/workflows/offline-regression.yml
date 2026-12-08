@@ -1,0 +1,61 @@
+name: Offline Crowdfunding and Raffles regression
+on:
+  push:
+    branches: [security/dependency-validation-20261208]
+    paths: ['.github/workflows/offline-regression.yml','scripts/offline-regression.cjs']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture-anon-not-a-real-key'
+      SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-not-a-real-key'
+      MERCADOPAGO_ACCESS_TOKEN: 'TEST-placeholder-no-real-credentials'
+      NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: 'TEST-placeholder'
+      RESEND_API_KEY: 're_fixture_not_a_real_key'
+      NEXT_PUBLIC_APP_URL: 'http://127.0.0.1:3000'
+      NEXT_PUBLIC_BASE_URL: 'http://127.0.0.1:3000'
+      WEBHOOK_SECRET: 'fixture-webhook-secret'
+      INTERNAL_API_SECRET: 'fixture-internal-secret'
+      RAFFLES_INTERNAL_API_KEY: 'fixture-raffles-key'
+      FLOW_BASE_URL: 'http://127.0.0.1:54322'
+      FLOW_API_KEY: 'fixture-flow-key'
+      FLOW_SECRET_KEY: 'fixture-flow-secret'
+      NEXT_PUBLIC_FLOW_RETURN_URL: 'http://127.0.0.1:3000'
+      NEXT_PUBLIC_FLOW_CONFIRMATION_URL: 'http://127.0.0.1:3000'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: '6d8738a91cd406d842fca668e9692fadea83b825'
+          path: app-under-test
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: tests
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install and build exact security commit
+        working-directory: app-under-test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Run offline mock tests in private network namespace
+        working-directory: app-under-test
+        run: |
+          set -o pipefail
+          mkdir -p ../regression-results
+          sudo --preserve-env=PATH,NEXT_TELEMETRY_DISABLED,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,MERCADOPAGO_ACCESS_TOKEN,NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY,RESEND_API_KEY,NEXT_PUBLIC_APP_URL,NEXT_PUBLIC_BASE_URL,WEBHOOK_SECRET,INTERNAL_API_SECRET,RAFFLES_INTERNAL_API_KEY,FLOW_BASE_URL,FLOW_API_KEY,FLOW_SECRET_KEY,NEXT_PUBLIC_FLOW_RETURN_URL,NEXT_PUBLIC_FLOW_CONFIRMATION_URL unshare --net bash -c 'ip link set lo up; runuser -u "$SUDO_USER" --preserve-environment -- node ../tests/scripts/offline-regression.cjs' 2>&1 | tee ../regression-results/results.log
+      - name: Retain regression results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-regression-results
+          path: regression-results/
+          if-no-files-found: warn
+          retention-days: 7

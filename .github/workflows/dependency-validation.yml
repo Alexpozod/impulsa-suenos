@@ -1,0 +1,40 @@
+name: Preserve exact audited dependency blobs
+on:
+  push:
+    branches: [security/dependency-validation-20261208]
+    paths: ['.github/workflows/dependency-validation.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Download the exact tested artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dependency-resolution
+          run-id: '48161800511'
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify original SHA-256
+        run: |
+          printf '%s\n' '7c5e1ad0ea16fcbbbe233ff94799f46484c6d6b037dc714b650836f0b723c79d  candidate/mp3-package.json' 'bc2cc2117b98fd6745b96bed2a22c57bda2216dad1bb1ca45cf6f31a3b100a39  candidate/mp3-lock.json' | sha256sum -c -
+      - name: Store only two immutable Git blobs without updating any branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'Alexpozod/impulsa-suenos'
+          test "$GITHUB_REF" = 'refs/heads/security/dependency-validation-20261208'
+          for name in package lock; do
+            file="candidate/mp3-${name}.json"
+            expected='3ab93a66738fc9a85f24d151c32adb789ee38d63'
+            if [ "$name" = lock ]; then expected='8a3d6456ae71d1559e0c83cd7e97e68eda8c9eae'; fi
+            python3 -c 'import json,base64,sys; print(json.dumps({"content":base64.b64encode(open(sys.argv[1],"rb").read()).decode(),"encoding":"base64"}))' "$file" > payload.json
+            actual=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input payload.json --jq .sha)
+            rm -f payload.json
+            test "$actual" = "$expected"
+            printf 'Verified %s Git blob: %s\n' "$name" "$actual"
+          done

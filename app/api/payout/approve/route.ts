@@ -148,14 +148,18 @@ export async function POST(req: Request) {
     /* =========================
        📧 NOTIFICACIÓN
     ========================= */
-    await sendNotification({
-      user_email: campaign.user_email,
-      type: "payout_paid",
-      title: "Retiro aprobado",
-      message: `Tu retiro de $${payout.amount} fue aprobado`,
-      metadata: { payout_id },
-      sendEmail: true
-    })
+    try {
+      await sendNotification({
+        user_email: campaign.user_email,
+        type: "payout_paid",
+        title: "Retiro aprobado",
+        message: `Tu retiro de $${payout.amount} fue aprobado`,
+        metadata: { payout_id },
+        sendEmail: true
+      })
+    } catch {
+      console.error("payout_notification_failed", { payout_id })
+    }
 
     logInfo("Payout aprobado", { payout_id })
 
