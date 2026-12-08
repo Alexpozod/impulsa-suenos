@@ -303,7 +303,7 @@ const campaignTitle = campaign.title || "Tu campaña"
     if (!complete) {
       return NextResponse.json({ error: "ledger_verification_failed" }, { status: 503 })
     }
-    await syncWallet(creator_email)
+    // The common synchronization below runs once after a verified ledger.
 
   } else {
 
