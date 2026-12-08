@@ -38,7 +38,7 @@ export async function GET(req: Request) {
 
     const { data: campaign, error } = await supabase
       .from("campaigns")
-      .select("id,title,description,goal_amount,image_url,images,status,created_at,user_email,risk_score")
+      .select("id,title,description,goal_amount,image_url,images,status,created_at,user_email,category,end_date,mode")
       .eq("id", id)
       .eq("type", "crowdfunding")
       .eq("status", "active")
@@ -97,6 +97,9 @@ export async function GET(req: Request) {
       description: campaign.description,
       image_url: campaign.image_url,
       status: campaign.status,
+      category: campaign.category,
+      end_date: campaign.end_date,
+      mode: campaign.mode,
       created_at: campaign.created_at,
       organizer_name: (campaign.user_email || "").split("@")[0].replace(/[0-9]/g, "").replace(/[._-]/g, " ").trim(),
       current_amount,
