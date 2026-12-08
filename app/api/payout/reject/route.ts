@@ -57,6 +57,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "not found" }, { status: 404 })
     }
 
+    if (payout.status === "rejected") {
+      return NextResponse.json({ ok: true, message: "already processed" })
+    }
     if (payout.status !== "pending") {
       return NextResponse.json({ error: "invalid_status" }, { status: 400 })
     }
@@ -81,50 +84,20 @@ export async function POST(req: Request) {
 
     const user_email = campaign.user_email
 
-    /* =========================
-       👛 WALLET REVERSA
-    ========================= */
-    const { data: wallet } = await supabase
-      .from("wallets")
-      .select("*")
-      .eq("user_email", user_email)
-      .maybeSingle()
+    const { data: decision, error: decisionError } = await supabase.rpc("crowdfunding_decide_payout", {
+      p_payout_id: payout_id,
+      p_action: "reject",
+      p_admin_email: user.email
+    })
 
-    if (wallet) {
-      await supabase
-  .from("wallets")
-  .update({
-    available_balance: Number(wallet.available_balance || 0), // 🔥 NO SUMAR
-    pending_balance: Math.max(
-      Number(wallet.pending_balance || 0) - amount,
-      0
-    )
-  })
-  .eq("user_email", user_email)
+    if (decisionError || !decision?.ok) {
+      const reason = decisionError?.message || "decision_failed"
+      const conflicts = ["invalid_status", "reservation_mismatch", "existing_final_ledger", "insufficient_balance", "negative_wallet_balance", "owner_mismatch", "campaign_blocked"]
+      return NextResponse.json({ error: conflicts.includes(reason) ? reason : "decision_failed" }, { status: conflicts.includes(reason) ? 409 : 500 })
     }
-
-    /* =========================
-       💰 LEDGER
-    ========================= */
-
-    // 🔥 FIX CRÍTICO: eliminar pending real del sistema
-    await supabase
-  .from("financial_ledger")
-  .delete()
-  .eq("campaign_id", payout.campaign_id)
-  .eq("user_email", user_email)
-  .eq("type", "withdraw_pending")
-
-    /* =========================
-       📦 UPDATE
-    ========================= */
-    await supabase
-      .from("payouts")
-      .update({
-        status: "rejected",
-        processed_at: new Date().toISOString()
-      })
-      .eq("id", payout_id)
+    if (decision.already_processed) {
+      return NextResponse.json({ ok: true, message: "already processed" })
+    }
 
     /* =========================
        🔔 NOTIFICACIÓN

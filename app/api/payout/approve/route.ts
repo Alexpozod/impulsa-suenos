@@ -65,13 +65,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, message: "already processed" })
     }
 
-    /* =========================
-       🔐 LOCK (ANTI RACE)
-    ========================= */
-    await supabase.rpc("advisory_lock", {
-      lock_key: `payout_${payout_id}`
-    })
-
     const { data: payout } = await supabase
       .from("payouts")
       .select("*")
@@ -139,83 +132,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "blocked" }, { status: 403 })
     }
 
-    /* =========================
-       💰 LEDGER (IDEMPOTENTE)
-    ========================= */
-    const { data: existingLedger } = await supabase
-      .from("financial_ledger")
-      .select("id")
-      .eq("payment_id", `payout_${payout.id}`)
-      .maybeSingle()
+    const { data: decision, error: decisionError } = await supabase.rpc("crowdfunding_decide_payout", {
+      p_payout_id: payout_id,
+      p_action: "approve",
+      p_admin_email: user.email
+    })
 
-    if (!existingLedger) {
-
-      await supabase
-        .from("financial_ledger")
-        .delete()
-        .eq("payment_id", `pending_${payout.id}`)
-
-      const { error: ledgerError } = await supabase
-        .from("financial_ledger")
-        .insert({
-          campaign_id: payout.campaign_id,
-          user_email: campaign.user_email,
-          amount: -Math.abs(payout.amount),
-          type: "withdraw",
-          status: "confirmed",
-          flow_type: "out",
-          payment_id: `payout_${payout.id}`,
-          created_at: new Date().toISOString()
-        })
-
-      if (ledgerError) {
-        console.error("❌ ledger insert error", ledgerError)
-
-        await logSystemEvent({
-          type: "ledger_error",
-          severity: "critical",
-          message: "Error insertando retiro en ledger",
-          metadata: { payout_id, ledgerError }
-        })
-
-        return NextResponse.json(
-          { error: "ledger_insert_failed" },
-          { status: 500 }
-        )
-      }
+    if (decisionError || !decision?.ok) {
+      const reason = decisionError?.message || "decision_failed"
+      const conflicts = ["invalid_status", "reservation_mismatch", "existing_final_ledger", "insufficient_balance", "negative_wallet_balance", "owner_mismatch", "campaign_blocked"]
+      return NextResponse.json({ error: conflicts.includes(reason) ? reason : "decision_failed" }, { status: conflicts.includes(reason) ? 409 : 500 })
     }
-
-    /* =========================
-       💰 WALLET (CONSISTENTE)
-    ========================= */
-    const { data: ledgerAfter } = await supabase
-      .from("financial_ledger")
-      .select("amount")
-      .eq("user_email", campaign.user_email)
-      .eq("status", "confirmed")
-
-    const realBalanceAfter = (ledgerAfter || []).reduce(
-      (acc: number, tx: any) => acc + Number(tx.amount || 0),
-      0
-    )
-
-    await supabase
-      .from("wallets")
-      .update({
-        balance: realBalanceAfter
-      })
-      .eq("user_email", campaign.user_email)
-
-    /* =========================
-       📦 PAYOUT
-    ========================= */
-    await supabase
-      .from("payouts")
-      .update({
-        status: "paid",
-        processed_at: new Date().toISOString()
-      })
-      .eq("id", payout_id)
+    if (decision.already_processed) {
+      return NextResponse.json({ ok: true, message: "already processed" })
+    }
 
     /* =========================
        📧 NOTIFICACIÓN
