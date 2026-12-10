@@ -48,7 +48,7 @@ export async function processCommercialReward(
 
     const commercial =
   context.provider === "payku"
-    ? await sandboxCommercialAmounts(Number(context.payment.amount_clp), context.payment.metadata?.sandbox_fee_percent)
+    ? await sandboxCommercialAmounts(Number(context.payment.amount_clp), context.payment.metadata?.payku_fee_percent ?? context.payment.metadata?.sandbox_fee_percent)
     : calculateCommercialNet({
 
     grossAmount:

@@ -8,7 +8,7 @@ from "zod"
 import { createClient }
 from "@supabase/supabase-js"
 
-import { createSandboxPayment } from "@/lib/raffles/payku/sandbox"
+import { createPaykuPayment } from "@/lib/raffles/payku/transaction"
 import { createFlowPayment }
 from "@/lib/raffles/flow/createFlowPayment"
 
@@ -535,11 +535,11 @@ quote.finalQuantity
        CREATE FLOW PAYMENT
     ========================================= */
 
-    const provider = process.env.RAFFLES_PAYMENT_PROVIDER === "payku-sandbox" ? "payku" : "flow"
+    const provider = (process.env.VERCEL_ENV === "production" ? process.env.RAFFLES_PAYMENT_PROVIDER === "payku" : process.env.RAFFLES_PAYMENT_PROVIDER === "payku-sandbox") ? "payku" : "flow"
     const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
-    let checkout: { token?: string, url?: string, flowOrder?: string | number, rate?: number } | undefined
+    let checkout: { token?: string, url?: string, flowOrder?: string | number, rates?: Record<string, number> } | undefined
     try {
-      checkout = provider === "payku" ? await createSandboxPayment(input) : await createFlowPayment(input)
+      checkout = provider === "payku" ? await createPaykuPayment(input) : await createFlowPayment(input)
     } catch {
       console.error("raffles_payment_creation_failed", provider)
     }
@@ -580,7 +580,7 @@ quote.finalQuantity
       amount_clp:
         totalCLP,
 
-      metadata: provider === "payku" ? { sandbox_fee_percent: checkout.rate } : {
+      metadata: provider === "payku" ? { payku_rates: checkout.rates } : {
 
   flow_payment_url:
     checkout.url,

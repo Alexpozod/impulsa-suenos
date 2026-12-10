@@ -47,7 +47,7 @@ export async function createLedger(
 
   const providerFee =
     context.provider === "payku"
-      ? (await sandboxCommercialAmounts(amount, context.payment.metadata?.sandbox_fee_percent)).gatewayTotalFee
+      ? (await sandboxCommercialAmounts(amount, context.payment.metadata?.payku_fee_percent ?? context.payment.metadata?.sandbox_fee_percent)).gatewayTotalFee
       : reportedProviderFee > 0
       ? reportedProviderFee
       : internalProviderFee

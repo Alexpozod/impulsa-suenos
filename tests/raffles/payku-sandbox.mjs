@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createSandboxPayment, verifiedStatus } from "../../lib/raffles/payku/sandbox.ts"
+import { confirmedFee, createPaykuPayment, verifiedStatus } from "../../lib/raffles/payku/transaction.ts"
 
 test("Payku sandbox checkout and authenticated transaction verification", async t => {
   Object.assign(process.env, {
@@ -8,6 +8,9 @@ test("Payku sandbox checkout and authenticated transaction verification", async 
     RAFFLES_PAYKU_SITE_ORIGIN: "https://preview.example", RAFFLES_PAYKU_TEST_FEE_PERCENT: "0",
     VERCEL_ENV: "preview"
   })
+  for (const key of ["ETPAY", "MACH", "FINTOC", "PAGA_CON_TU_BANCO", "WEBPAY"]) {
+    process.env[`RAFFLES_PAYKU_${key}_FEE_PERCENT`] = key === "WEBPAY" ? "2.79" : "1.79"
+  }
   let response = { id: "trx1", status: "pending", url: "https://des.payku.cl/pay" }
   const calls = []
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -15,14 +18,20 @@ test("Payku sandbox checkout and authenticated transaction verification", async 
     return Response.json(response)
   })
   const input = { orderId: "order1", email: "test@example.org", subject: "Ensayo", amount: 7000 }
-  const session = await createSandboxPayment(input)
+  const session = await createPaykuPayment(input)
   assert.equal(session.token, "trx1")
   const payload = JSON.parse(calls[0].options.body)
+  assert.equal(payload.payment, 99)
+  assert.equal(confirmedFee("Webpay", session.rates), 2.79)
+  for (const name of ["Fintoc", "Etpay", "MACH", "Paga con tu banco"]) {
+    assert.equal(confirmedFee(name, session.rates), 1.79)
+  }
+  assert.throws(() => confirmedFee("Otro", session.rates))
   assert.equal(payload.amount, 7000)
   assert.equal(payload.order, "order1")
   assert.equal(payload.urlnotify, "https://preview.example/api/raffles/webhook/payku")
   response = { id: "trx1", status: "success", order: "order1", amount: "7000", payment: { currency: "CLP" } }
-  assert.equal(await verifiedStatus("trx1","order1",7000), "success")
+  assert.equal((await verifiedStatus("trx1","order1",7000)).status, "success")
   assert.equal(calls.at(-1).options.headers.Authorization, "Bearer test")
   assert.equal(calls.at(-1).url, "https://des.payku.cl/api/transaction/trx1")
   await assert.rejects(verifiedStatus("trx2","order1",7000))
@@ -36,8 +45,8 @@ test("Payku sandbox checkout and authenticated transaction verification", async 
   delete response.nullify
   for (const status of ["pending","rejected","register"]) {
     response.status = status
-    assert.equal(await verifiedStatus("trx1","order1",7000), status)
+    assert.equal((await verifiedStatus("trx1","order1",7000)).status, status)
   }
   process.env.VERCEL_ENV = "production"
-  await assert.rejects(createSandboxPayment(input))
+  await assert.rejects(createPaykuPayment(input))
 })
