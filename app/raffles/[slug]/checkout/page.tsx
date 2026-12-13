@@ -30,6 +30,8 @@ export default function CheckoutPage() {
   const searchParams =
 useSearchParams()
 
+  const paykuPilot = searchParams.get("pilot") === "payku"
+
   const [raffle, setRaffle] =
     useState<RaffleData | null>(null)
 
@@ -524,26 +526,21 @@ try {
 
   setProcessing(true)
   
-console.log(
-  "BUY TICKETS",
-  {
-    commercialCode,
-    buyerEmail,
-    quantity
+  const headers = new Headers({ "Content-Type": "application/json" })
+  if (paykuPilot) {
+    const { supabase } = await import("@/src/lib/supabase")
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) {
+      alert("Inicia sesión como administrador de Sorteos para probar Payku.")
+      return
+    }
+    headers.set("Authorization", "Bearer " + session.access_token)
+    headers.set("x-raffles-pilot", "payku")
   }
-)
 
-  const res =
-    await fetch(
-      "/api/raffles/create-payment",
-      {
+  const res = await fetch("/api/raffles/create-payment", {
         method: "POST",
-
-        headers: {
-          "Content-Type":
-            "application/json"
-        },
-
+        headers,
         body: JSON.stringify({
 
   raffle_id:
@@ -578,39 +575,16 @@ commercialCode
   const json =
   await res.json()
 
-console.log(
-  "CHECKOUT RESPONSE",
-  json
-)
+  if (paykuPilot && res.status === 403) {
+    alert("La prueba de Payku requiere acceso de administrador y el piloto activo.")
+    return
+  }
 
-if (json?.order_id) {
+  if (json?.order_id) localStorage.setItem("last_raffle_order_id", json.order_id)
 
-  localStorage.setItem(
-
-    "last_raffle_order_id",
-
-    json.order_id
-
-  )
-
-  console.log(
-  "ORDER SAVED",
-  localStorage.getItem(
-    "last_raffle_order_id"
-  )
-)
-
-}
-
-if (json?.url) {
-
-  console.log("FLOW RESPONSE", json)
-
-  window.location.href =
-    `${json.url}?token=${json.token}`
-
+if (res.ok && json.redirect_url) {
+  window.location.assign(json.redirect_url)
   return
-
 }
 
 if (!res.ok) {
@@ -746,7 +720,7 @@ if (!res.ok) {
       text-[#002314]
     "
   >
-    🔒 Pago seguro mediante Flow
+    {paykuPilot ? "Prueba de administrador · Cobro real con Payku" : "🔒 Pago seguro"}
 
   </div>
 
@@ -1529,7 +1503,7 @@ text-white
 
   {
   processing
-    ? "Conectando con Flow..."
+    ? "Conectando con la pasarela..."
     : "Continuar al pago"
 }
 

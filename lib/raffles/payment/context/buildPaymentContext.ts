@@ -19,6 +19,7 @@ export async function buildPaymentContext(
       .schema("raffles")
       .from("payments")
       .select("*")
+      .eq("provider", context.provider)
       .eq(
         "provider_payment_id",
         context.providerToken

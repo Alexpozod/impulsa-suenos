@@ -8,6 +8,8 @@ from "zod"
 import { createClient }
 from "@supabase/supabase-js"
 
+import { requireRaffleAdmin } from "@/lib/raffles/auth/requireRaffleAdmin"
+import { createPaykuPayment } from "@/lib/raffles/payku/transaction"
 import { createFlowPayment }
 from "@/lib/raffles/flow/createFlowPayment"
 
@@ -140,6 +142,28 @@ export async function POST(
     if (allowed !== true) {
       return NextResponse.json({ error: "rate_limit" }, { status: 429 })
     }
+
+    const configuredProvider = process.env.RAFFLES_PAYMENT_PROVIDER
+    const production = process.env.VERCEL_ENV === "production"
+    const pilot = req.headers.get("x-raffles-pilot") === "payku"
+    if (pilot) {
+      if (!production || configuredProvider !== "payku-admin") {
+        return NextResponse.json({ error: "pilot_disabled" }, { status: 403 })
+      }
+      const token = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1]
+      if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+      const { data, error } = await supabase.auth.getUser(token)
+      if (error || !data.user) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+      try {
+        await requireRaffleAdmin({ user_id: data.user.id })
+      } catch {
+        return NextResponse.json({ error: "raffle_admin_required" }, { status: 403 })
+      }
+    }
+    const usePayku = production
+      ? pilot || configuredProvider === "payku"
+      : configuredProvider === "payku-sandbox"
+    const provider = usePayku ? "payku" : "flow"
 
     /* =========================================
        CLEANUP EXPIRED RESERVATIONS
@@ -531,77 +555,23 @@ quote.finalQuantity
 }
 
     /* =========================================
-       CREATE FLOW PAYMENT
+       CREATE PAYMENT SESSION
     ========================================= */
 
-    const flow =
-  await createFlowPayment({
-
-    orderId:
-      order.id,
-
-    amount:
-      totalCLP,
-
-    email:
-      buyer_email,
-
-    subject:
-      `Compra tickets ${raffle.title}`
-
-  })
-
-if ((flow as any)?.error) {
-
-  await releaseOrderReservations(
-    order.id
-  )
-
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .update({
-
-      status:
-        "cancelled"
-
-    })
-    .eq("id", order.id)
-
-  return NextResponse.json(
-    flow,
-    {
-      status: 500
+    const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
+    let checkout: { token?: string, url?: string, flowOrder?: string | number, rates?: Record<string, number> } | undefined
+    try {
+      checkout = provider === "payku" ? await createPaykuPayment(input) : await createFlowPayment(input)
+    } catch {
+      console.error("raffles_payment_creation_failed", provider)
     }
-  )
-
-}
-
-    if (!flow?.token) {
-
-  await releaseOrderReservations(
-    order.id
-  )
-
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .update({
-
-      status: "cancelled"
-
-    })
-    .eq("id", order.id)
-
-  return NextResponse.json(
-    {
-      error: "flow_error"
-    },
-    {
-      status: 500
+    if (!checkout?.token || !checkout.url) {
+      await releaseOrderReservations(order.id)
+      const { error } = await supabase.schema("raffles").from("orders")
+        .update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending")
+      if (error) throw error
+      return NextResponse.json({ error: "payment_creation_failed" }, { status: 502 })
     }
-  )
-}
 
     /* =========================================
        CREATE PAYMENT ROW
@@ -621,11 +591,10 @@ if ((flow as any)?.error) {
       order_id:
         order.id,
 
-      provider:
-        "flow",
+      provider,
 
       provider_payment_id:
-        flow.token,
+        checkout.token,
 
       status:
         "pending",
@@ -633,13 +602,13 @@ if ((flow as any)?.error) {
       amount_clp:
         totalCLP,
 
-      metadata: {
+      metadata: provider === "payku" ? { payku_rates: checkout.rates } : {
 
   flow_payment_url:
-    flow.url,
+    checkout.url,
 
   flow_order:
-    flow.flowOrder
+    checkout.flowOrder
 
 }
 
@@ -733,8 +702,7 @@ if (paymentError || !payment) {
         currency:
           "CLP",
 
-        provider:
-          "flow"
+        provider
 
       }
 
@@ -794,14 +762,15 @@ if (commercialCode) {
   order_id:
     order.id,
 
+  redirect_url: provider === "payku" ? checkout.url : `${checkout.url}?token=${encodeURIComponent(checkout.token)}`,
   url:
-    flow.url,
+    checkout.url,
 
   token:
-    flow.token,
+    checkout.token,
 
   flowOrder:
-    flow.flowOrder
+    checkout.flowOrder
 
 })
 

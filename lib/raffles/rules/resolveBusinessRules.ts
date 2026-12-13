@@ -4,6 +4,7 @@ import { applyPromotions } from "../promotion/applyPromotions"
 
 import { RuleContext, RuleResult } from "./types"
 
+import { resolveCoupon } from "../coupon/resolveCoupon"
 import { resolveCommercial } from "../commercial"
 
 export async function resolveBusinessRules(
@@ -62,7 +63,9 @@ const referral =
 const coupon =
   commercial.type === "coupon"
     ? commercial.metadata
-    : null
+    : affiliate?.found
+      ? await resolveCoupon(affiliate.affiliateCode, context.subtotal)
+      : null
 
   const hasCommercialRule =
 
