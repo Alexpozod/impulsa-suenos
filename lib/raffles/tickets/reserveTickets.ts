@@ -80,6 +80,8 @@ export async function reserveTickets({
 
     ticket => ({
 
+      reservedUntil: allocation.reservedUntil,
+
       id:
         ticket.id,
 

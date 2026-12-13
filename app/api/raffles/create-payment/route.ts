@@ -517,9 +517,10 @@ commercialRuleSource:
        RESERVE TICKETS
     ========================================= */
 
+    let reservedUntil: string
     try {
 
-  await reserveTickets({
+  const reservations = await reserveTickets({
 
     raffle_id,
 
@@ -534,6 +535,7 @@ quote.finalQuantity
 
   })
 
+  reservedUntil = reservations[0].reservedUntil
 } catch (reservationError) {
 
   console.error(
@@ -561,7 +563,7 @@ quote.finalQuantity
     const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
     let checkout: { token?: string, url?: string, flowOrder?: string | number, rates?: Record<string, number> } | undefined
     try {
-      checkout = provider === "payku" ? await createPaykuPayment(input) : await createFlowPayment(input)
+      checkout = provider === "payku" ? await createPaykuPayment({ ...input, reservedUntil }) : await createFlowPayment(input)
     } catch {
       console.error("raffles_payment_creation_failed", provider)
     }

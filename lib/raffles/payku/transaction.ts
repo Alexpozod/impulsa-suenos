@@ -54,7 +54,19 @@ async function request(url: string, token: string, body?: object) {
   return response.json()
 }
 
+// Leave time for Payku to notify us before the reservation can be released.
+export function paykuExpiration(reservedUntil: string) {
+  const deadline = Date.parse(reservedUntil) - 3 * 60_000
+  if (!Number.isFinite(deadline) || deadline <= Date.now() + 6 * 60_000) {
+    throw new Error("payku_reservation_too_short")
+  }
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Santiago", dateStyle: "short", timeStyle: "medium", hourCycle: "h23"
+  }).format(deadline)
+}
+
 export async function createPaykuPayment(input: {
+  reservedUntil: string
   orderId: string, email: string, amount: number, subject: string
 }) {
   const { token, origin, gateway } = config()
@@ -62,6 +74,7 @@ export async function createPaykuPayment(input: {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error("invalid_clp")
   const data = await request(gateway + "/api/transaction", token, {
     order: input.orderId, email: input.email, amount: input.amount, subject: input.subject,
+    expired: paykuExpiration(input.reservedUntil),
     currency: "CLP", payment: 99, urlreturn: origin + "/raffles/my-tickets",
     urlnotify: origin + "/api/raffles/webhook/payku"
   })
