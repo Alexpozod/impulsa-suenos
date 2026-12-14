@@ -12,10 +12,10 @@ export default function PendingPage() {
 
   async function checkStatus() {
 
-    const orderId =
-      localStorage.getItem(
-        "last_raffle_order_id"
-      )
+    const params = new URLSearchParams(window.location.search)
+    const payku = params.get("provider") === "payku"
+    const orderId = payku ? params.get("order") : localStorage.getItem("last_raffle_order_id")
+    if (payku && !/^[0-9a-f-]{36}$/i.test(orderId || "")) return
 
       console.log(
 "LOCAL ORDER",
@@ -60,7 +60,7 @@ json
       ) {
 
         router.replace(
-          "/raffles/payment/success"
+          "/raffles/payment/success?order=" + encodeURIComponent(orderId)
         )
 
         return
@@ -69,9 +69,7 @@ json
 
       if (
 
-        json.order_status === "cancelled" ||
-
-        json.payment_status === "failed"
+        !payku && (json.order_status === "cancelled" || json.payment_status === "failed")
 
       ) {
 
@@ -133,8 +131,7 @@ json
           mb-8
         "
       >
-        Tu pago fue recibido y estamos esperando la
-        confirmación definitiva del proveedor de pago.
+        Aún no tenemos la confirmación definitiva del proveedor. Si ya pagaste, no repitas el pago.
         Una vez aprobado, tus tickets serán asignados
         automáticamente.
       </p>

@@ -6,8 +6,7 @@ import {
 } from "react"
 
 import {
-  useRouter,
-  useSearchParams
+  useRouter
 } from "next/navigation"
 
 function PaymentCheckContent() {
@@ -15,6 +14,45 @@ function PaymentCheckContent() {
   const router = useRouter()
   
   useEffect(() => {
+
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("provider") === "payku") {
+      const id = params.get("order")
+      if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+        router.replace("/raffles/my-tickets")
+        return
+      }
+      let stopped = false
+      let timer: ReturnType<typeof setTimeout>
+      let attempts = 0
+      const check = async () => {
+        if (stopped) return
+        attempts++
+        try {
+          if (attempts === 1 || attempts === 5) {
+            await fetch("/api/raffles/webhook/payku", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ return_order: id })
+            })
+          }
+          const res = await fetch("/api/raffles/order-status?order_id=" + id, { cache: "no-store" })
+          const status = await res.json()
+          if (stopped) return
+          if (res.ok && status.payment_status === "approved" && status.order_status === "paid") {
+            router.replace("/raffles/payment/success?order=" + id)
+            return
+          }
+        } catch { /* retry after a temporary network failure */ }
+        if (stopped) return
+        if (attempts >= 8) {
+          router.replace("/raffles/payment/pending?provider=payku&order=" + id)
+          return
+        }
+        timer = setTimeout(check, 2500)
+      }
+      void check()
+      return () => { stopped = true; clearTimeout(timer) }
+    }
 
     async function verify() {
 

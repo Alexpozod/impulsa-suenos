@@ -23,6 +23,7 @@ test("Payku sandbox checkout and authenticated transaction verification", async 
   const payload = JSON.parse(calls[0].options.body)
   assert.match(payload.expired, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
   await assert.rejects(createPaykuPayment({ ...input, reservedUntil: new Date().toISOString() }))
+  assert.equal(payload.urlreturn, "https://preview.example/raffles/payment/check?provider=payku&order=order1")
   assert.equal(payload.payment, 99)
   assert.equal(confirmedFee("Webpay", session.rates), 2.79)
   for (const name of ["Fintoc", "Etpay", "MACH", "Paga con tu banco"]) {

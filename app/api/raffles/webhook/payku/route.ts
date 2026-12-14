@@ -2,16 +2,23 @@ import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { confirmedFee, validKey, verifiedStatus } from "@/lib/raffles/payku/transaction"
 import { processPayment } from "@/lib/raffles/payment"
-import { releaseOrderReservations } from "@/lib/raffles/tickets/releaseOrderReservations"
+
 
 export async function POST(req: Request) {
   try {
-    const key = (await req.json()).payment_key
-    if (!validKey(key)) return NextResponse.json({ error: "invalid_key" }, { status: 400 })
+    const body = await req.json()
+    const order = body?.return_order
+    const byOrder = typeof order === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(order)
+    if (!byOrder && !validKey(body?.payment_key)) return NextResponse.json({ error: "invalid_key" }, { status: 400 })
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!).schema("raffles")
     const { data: payment, error } = await db.from("payments")
-      .select("id,order_id,amount_clp,status,metadata").eq("provider","payku").eq("provider_payment_id",key).single()
+      .select("id,order_id,provider_payment_id,amount_clp,status,metadata,processed_at").eq("provider","payku")
+      .eq(byOrder ? "order_id" : "provider_payment_id", byOrder ? order : body.payment_key).single()
     if (error || !payment) throw new Error("payment_lookup_failed")
+    if (payment.processed_at || (byOrder && payment.status !== "pending")) return NextResponse.json({ ok: true })
+    // Neither the return URL nor the notification proves payment. Verify with the stored checkout ID.
+    const key = payment.provider_payment_id
+    if (!validKey(key)) throw new Error("invalid_stored_key")
     const { status, media } = await verifiedStatus(key, payment.order_id, Number(payment.amount_clp))
     if (status === "success") {
       if (payment.metadata?.payku_rates && payment.status === "pending") {
@@ -26,18 +33,14 @@ export async function POST(req: Request) {
         throw new Error("payment_processing_incomplete")
       }
     } else if (status === "rejected") {
-      const { data: failed, error: failError } = await db.from("payments").update({ status: "failed" })
-        .eq("id",payment.id).in("status",["pending","failed"]).select("id").maybeSingle()
-      if (failError) throw failError
-      if (failed) {
-        const { data: cancelled, error: cancelError } = await db.from("orders").update({ status: "cancelled" })
-          .eq("id",payment.order_id).in("status",["pending","cancelled"]).select("id").maybeSingle()
-        if (cancelError) throw cancelError
-        if (cancelled) await releaseOrderReservations(payment.order_id)
-      }
+      // A declined card can be retried in the same hosted session.
+      // Let expire_reservations_atomic release unpaid orders at the reservation deadline.
+      console.info("payku_attempt_rejected")
     }
     return NextResponse.json({ ok: true })
-  } catch {
+  } catch (err) {
+    const allowed = ["payku_mismatch","payku_review_required","payku_unrecognized_medium","payment_lookup_failed","payment_processing_incomplete","ticket_confirmation_requires_reconciliation","payku_ticket_email_failed"]
+    console.error("payku_confirmation_incomplete", err instanceof Error && allowed.includes(err.message) ? err.message : "verification_or_processing")
     return NextResponse.json({ error: "payku_confirmation_incomplete" }, { status: 503 })
   }
 }

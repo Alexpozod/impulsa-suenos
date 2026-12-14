@@ -8,6 +8,7 @@ const resend =
 
 export async function sendTicketsEmail({
 
+  idempotencyKey,
   email,
   raffleTitle,
   tickets,
@@ -15,6 +16,7 @@ export async function sendTicketsEmail({
 
 }: {
 
+  idempotencyKey?: string
   email: string
 
   raffleTitle: string
@@ -43,7 +45,7 @@ export async function sendTicketsEmail({
       )
       .join("")
 
-  await resend.emails.send({
+  const result = await resend.emails.send({
 
     from:
       "ImpulsaSueños <tickets@impulsasuenos.com>",
@@ -208,5 +210,6 @@ Si necesitas ayuda, contáctanos mediante nuestros canales oficiales.
 </div>
 
 `
-  })
+  }, idempotencyKey ? { idempotencyKey } : undefined)
+  if (idempotencyKey && (result.error || !result.data?.id)) throw new Error("payku_ticket_email_failed")
 }

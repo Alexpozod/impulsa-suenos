@@ -82,7 +82,7 @@ export async function createPaykuPayment(input: {
   const data = await request(gateway + "/api/transaction", token, {
     order: input.orderId, email: input.email, amount: input.amount, subject: input.subject,
     expired: paykuExpiration(input.reservedUntil),
-    currency: "CLP", payment: 99, urlreturn: origin + "/raffles/my-tickets",
+    currency: "CLP", payment: 99, urlreturn: origin + "/raffles/payment/check?provider=payku&order=" + encodeURIComponent(input.orderId),
     urlnotify: origin + "/api/raffles/webhook/payku"
   })
   if (!validKey(data.id)) throw new Error("payku_invalid_id")

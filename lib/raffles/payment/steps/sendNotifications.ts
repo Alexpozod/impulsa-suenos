@@ -32,6 +32,24 @@ export async function sendNotifications(
 
   }
 
+  if (context.provider === "payku") {
+    if (context.order.confirmation_email_sent) return context
+    if (!context.order.buyer_email || !context.tickets?.length) throw new Error("payku_ticket_email_failed")
+    const digitalResources = await getResourcesForQuantity(context.order.quantity)
+    await sendTicketsEmail({
+      idempotencyKey: "raffles-payku-" + context.order.id,
+      email: context.order.buyer_email,
+      raffleTitle: context.raffle.title || "Sorteo",
+      tickets: context.tickets,
+      digitalResources
+    })
+    const { error } = await supabase.schema("raffles").from("orders")
+      .update({ confirmation_email_sent: true, confirmation_email_sent_at: new Date().toISOString() })
+      .eq("id", context.order.id).eq("status", "paid").select("id").single()
+    if (error) throw new Error("payku_ticket_email_failed")
+    return context
+  }
+
   try {
 
     if (
