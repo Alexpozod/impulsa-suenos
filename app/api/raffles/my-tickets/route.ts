@@ -1,3 +1,6 @@
+import { createHmac, randomInt } from "node:crypto"
+import { Resend } from "resend"
+import { z } from "zod"
 import { requireUser } from "@/lib/auth/requireUser"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
@@ -41,20 +44,50 @@ export async function GET(
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
-    const email = verifiedEmail
+    return await lookup(verifiedEmail)
+  } catch {
+    return NextResponse.json({ error: "lookup_unavailable" }, { status: 503 })
+  }
+}
 
-    if (!email?.length) {
+const privateHeaders = { "Cache-Control": "private, no-store" }
 
-      return NextResponse.json(
-        {
-          error: "email_required"
-        },
-        {
-          status: 400
-        }
-      )
-    }
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => null)
+    const parsed = z.object({
+      email: z.string().trim().max(254).email().toLowerCase(),
+      code: z.string().regex(/^\d{6}$/).optional()
+    }).strict().safeParse(body)
+    if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 })
+    const { email, code } = parsed.data
+    const ip = (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim()
+    const digest = (s: string) => createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY!)
+      .update("raffles:ticket-lookup:" + s).digest("hex")
+    const pin = code ?? String(randomInt(100000, 1000000))
+    const { data, error } = await supabase.schema("raffles").rpc("ticket_lookup_challenge", {
+      p_email: digest("email:" + email), p_ip: digest("ip:" + ip),
+      p_digest: digest("pin:" + email + ":" + pin), p_send: code === undefined
+    })
+    if (error) throw error
+    if (data !== true) return NextResponse.json({ error: code ? "invalid_code" : "rate_limit" },
+      { status: code ? 403 : 429, headers: privateHeaders })
+    if (code) return await lookup(email)
+    const sent = await new Resend(process.env.RESEND_API_KEY!).emails.send({
+      from: "ImpulsaSueños <tickets@impulsasuenos.com>",
+      to: email,
+      subject: "Código para consultar tus participaciones · ImpulsaSueños",
+      text: "Tu código para consultar tus participaciones es " + pin +
+        ". Vence en 5 minutos y solo se puede usar una vez. No lo compartas. Si no lo solicitaste, ignora este mensaje."
+    })
+    if (sent.error || !sent.data?.id) throw new Error("delivery_failed")
+    return NextResponse.json({ sent: true }, { headers: privateHeaders })
+  } catch {
+    return NextResponse.json({ error: "lookup_unavailable" }, { status: 503, headers: privateHeaders })
+  }
+}
 
+async function lookup(email: string) {
     const {
       data,
       error
@@ -85,14 +118,8 @@ export async function GET(
           }
         )
 
-    if (error) {
-
-      console.error(error)
-
-      return NextResponse.json(
-        []
-      )
-    }
+    if (error) throw error
+    if (!data?.length) return NextResponse.json([], { headers: privateHeaders })
 
     const raffleIds =
       [...new Set(
@@ -102,7 +129,7 @@ export async function GET(
       )]
 
     const {
-      data: raffles
+      data: raffles, error: raffleError
     } =
       await supabase
         .schema("raffles")
@@ -121,6 +148,7 @@ export async function GET(
             : ["00000000-0000-0000-0000-000000000000"]
         )
 
+    if (raffleError) throw raffleError
     const raffleMap =
       new Map(
         (raffles || []).map(
@@ -145,16 +173,5 @@ export async function GET(
         })
       )
 
-    return NextResponse.json(
-      result
-    )
-
-  } catch (error) {
-
-    console.error(error)
-
-    return NextResponse.json(
-      []
-    )
-  }
+    return NextResponse.json(result, { headers: privateHeaders })
 }
