@@ -28,7 +28,7 @@ export const validKey = (value: unknown): value is string =>
 
 function config() {
   if (process.env.VERCEL_ENV === "production") {
-    const token = process.env.RAFFLES_PAYKU_PRODUCTION_TOKEN
+    const token = process.env.RAFFLES_PAYKU_PRODUCTION_TOKEN?.trim().replace(/^Bearer\s+/i, "").trim()
     if (!token ||
         process.env.RAFFLES_PAYKU_SITE_ORIGIN !== "https://sorteos.impulsasuenos.com" ||
         process.env.RAFFLES_REHEARSAL === "isolated") throw new Error("payku_production_configuration")
@@ -50,8 +50,15 @@ async function request(url: string, token: string, body?: object) {
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined
   })
-  if (!response.ok) throw new Error("payku_request_failed")
-  return response.json()
+  const data = await response.json().catch(() => null)
+  if (!response.ok || data?.status === "failed" || !data) {
+    // Only return known field names. A gateway response may contain credentials or buyer data.
+    const fields = String(data?.message_error ?? "").toLowerCase().split(",")
+      .map(part => part.split(":")[0].trim())
+      .filter(field => /^(order|email|amount|expired|subject|payment|currency|urlreturn|urlnotify)$/.test(field))
+    throw new Error(["payku_http", response.status, ...new Set(fields)].join("_"))
+  }
+  return data
 }
 
 // Leave time for Payku to notify us before the reservation can be released.
@@ -78,9 +85,11 @@ export async function createPaykuPayment(input: {
     currency: "CLP", payment: 99, urlreturn: origin + "/raffles/my-tickets",
     urlnotify: origin + "/api/raffles/webhook/payku"
   })
+  if (!validKey(data.id)) throw new Error("payku_invalid_id")
+  if (!["register","pending"].includes(data.status)) throw new Error("payku_invalid_status")
+  if (typeof data.url !== "string" || !URL.canParse(data.url)) throw new Error("payku_invalid_url")
   const url = new URL(data.url)
-  if (!validKey(data.id) || url.origin !== gateway ||
-      !["register","pending"].includes(data.status)) throw new Error("payku_invalid_checkout")
+  if (url.origin !== gateway || url.username || url.password) throw new Error("payku_invalid_origin")
   return { token: data.id, url: url.href, rates }
 }
 

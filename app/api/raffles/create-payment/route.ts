@@ -386,6 +386,10 @@ await processQuote({
 
 const totalCLP =
   quote.total
+
+    if (pilot && (quantity !== 1 || !Number.isSafeInteger(totalCLP) || totalCLP <= 0 || totalCLP > 1500)) {
+      return NextResponse.json({ error: "pilot_amount_limit" }, { status: 422 })
+    }
   
     /* =========================================
        CREATE ORDER
@@ -561,18 +565,24 @@ quote.finalQuantity
     ========================================= */
 
     const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
+    let pilotFailure: string | undefined
     let checkout: { token?: string, url?: string, flowOrder?: string | number, rates?: Record<string, number> } | undefined
     try {
       checkout = provider === "payku" ? await createPaykuPayment({ ...input, reservedUntil }) : await createFlowPayment(input)
-    } catch {
-      console.error("raffles_payment_creation_failed", provider)
+    } catch (err) {
+      const reason = provider === "payku" && err instanceof Error
+        ? (/^payku_[a-zA-Z0-9_]{1,100}$/.test(err.message) ? err.message :
+          err.name === "TimeoutError" ? "payku_timeout" : "payku_transport")
+        : "creation_failed"
+      console.error("raffles_payment_creation_failed", provider, reason)
+      if (pilot) pilotFailure = reason
     }
     if (!checkout?.token || !checkout.url) {
       await releaseOrderReservations(order.id)
       const { error } = await supabase.schema("raffles").from("orders")
         .update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending")
       if (error) throw error
-      return NextResponse.json({ error: "payment_creation_failed" }, { status: 502 })
+      return NextResponse.json({ error: "payment_creation_failed", pilotFailure }, { status: 502 })
     }
 
     /* =========================================

@@ -52,3 +52,24 @@ test("Payku sandbox checkout and authenticated transaction verification", async 
   process.env.VERCEL_ENV = "production"
   await assert.rejects(createPaykuPayment(input))
 })
+
+test("Payku pilot normalizes the auth header, rejects foreign redirects and redacts errors", async t => {
+  const env = { ...process.env }
+  t.after(() => { process.env = env })
+  Object.assign(process.env, { VERCEL_ENV: "production", RAFFLES_REHEARSAL: "",
+    RAFFLES_PAYKU_PRODUCTION_TOKEN: " Bearer test-only  ", RAFFLES_PAYKU_SITE_ORIGIN: "https://sorteos.impulsasuenos.com" })
+  for (const key of ["ETPAY", "MACH", "FINTOC", "PAGA_CON_TU_BANCO", "WEBPAY"]) {
+    process.env[`RAFFLES_PAYKU_${key}_FEE_PERCENT`] = "1.79"
+  }
+  const input = { reservedUntil: new Date(Date.now()+900000).toISOString(), orderId:"test", email:"test@example.org", subject:"test", amount:1500 }
+  let response = Response.json({status:"failed", message_error:"email:invalid,test-only:invalid,expired:invalid"},{status:422})
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    assert.equal(options.headers.Authorization,"Bearer test-only")
+    return response
+  })
+  await assert.rejects(createPaykuPayment(input), {message:"payku_http_422_email_expired"})
+  response = Response.json({id:"trx1",status:"pending",url:"https://example.org/"})
+  await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
+  response = Response.json({id:"trx1",status:"pending",url:"https://app.payku.cl/pay"})
+  assert.equal((await createPaykuPayment(input)).token,"trx1")
+})

@@ -575,6 +575,18 @@ commercialCode
   const json =
   await res.json()
 
+  if (paykuPilot && json?.error === "pilot_amount_limit") {
+    alert("La prueba de Payku permite una participación de hasta $1.500. Verifica el cupón.")
+    return
+  }
+  if (paykuPilot && res.status === 401) {
+    alert("Tu sesión expiró. Vuelve a iniciar sesión y abre el enlace de prueba de Payku.")
+    return
+  }
+  if (paykuPilot && json?.pilotFailure) {
+    alert("No se pudo iniciar el pago con Payku. Código de diagnóstico: " + json.pilotFailure)
+    return
+  }
   if (paykuPilot && res.status === 403) {
     alert("La prueba de Payku requiere acceso de administrador y el piloto activo.")
     return
