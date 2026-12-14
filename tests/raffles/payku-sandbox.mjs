@@ -73,3 +73,36 @@ test("Payku pilot normalizes the auth header, rejects foreign redirects and reda
   response = Response.json({id:"trx1",status:"pending",url:"https://app.payku.cl/pay"})
   assert.equal((await createPaykuPayment(input)).token,"trx1")
 })
+
+test("Payku hosted checkout is restricted to the admin pilot and first-party HTTPS", async t => {
+  const env = { ...process.env }
+  t.after(() => { process.env = env })
+  Object.assign(process.env, { VERCEL_ENV: "production", RAFFLES_REHEARSAL: "",
+    RAFFLES_PAYMENT_PROVIDER: "payku-admin", RAFFLES_PAYKU_PRODUCTION_TOKEN: "test-only",
+    RAFFLES_PAYKU_SITE_ORIGIN: "https://sorteos.impulsasuenos.com" })
+  for (const key of ["ETPAY", "MACH", "FINTOC", "PAGA_CON_TU_BANCO", "WEBPAY"]) {
+    process.env[`RAFFLES_PAYKU_${key}_FEE_PERCENT`] = "1.79"
+  }
+  const input = { reservedUntil: new Date(Date.now()+900000).toISOString(), orderId:"test", email:"test@example.org", subject:"test", amount:1500 }
+  let url
+  t.mock.method(globalThis, "fetch", async (endpoint,opts) => {
+    assert.equal(endpoint, process.env.VERCEL_ENV === "production" ? "https://app.payku.cl/api/transaction" : "https://des.payku.cl/api/transaction")
+    assert.equal(opts.redirect,"error")
+    return Response.json({id:"trx1", status:"pending", url})
+  })
+  for (url of ["https://app.payku.cl/pay","https://checkout.payku.com/pay","https://pago.payku.cl/pay"]) {
+    assert.equal((await createPaykuPayment(input)).url,url)
+  }
+  for (url of ["http://app.payku.cl/pay","https://app.payku.cl:9000","https://app.payku.cl.evil.test/",
+    "https://evilpayku.com", "https://test@payku.com","https://payku.cl@evil.test","https://des.payku.cl",
+    "https://sandbox.payku.com","https://untrusted.sub.payku.com","blob:https://app.payku.cl/id"]) {
+    await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
+  }
+  url = "https://checkout.payku.com/pay"
+  process.env.RAFFLES_PAYMENT_PROVIDER = "flow"
+  await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
+  Object.assign(process.env, { VERCEL_ENV:"preview", RAFFLES_REHEARSAL:"isolated", RAFFLES_PAYKU_SANDBOX_TOKEN:"test-only", RAFFLES_PAYMENT_PROVIDER:"payku-admin" })
+  await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
+  url = "https://des.payku.cl/pay"
+  assert.equal((await createPaykuPayment(input)).url,url)
+})
