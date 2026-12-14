@@ -74,7 +74,7 @@ test("Payku pilot normalizes the auth header, rejects foreign redirects and reda
   assert.equal((await createPaykuPayment(input)).token,"trx1")
 })
 
-test("Payku hosted checkout is restricted to the admin pilot and first-party HTTPS", async t => {
+test("Payku hosted checkout is pinned to observed production hosts and isolated from sandbox", async t => {
   const env = { ...process.env }
   t.after(() => { process.env = env })
   Object.assign(process.env, { VERCEL_ENV: "production", RAFFLES_REHEARSAL: "",
@@ -90,17 +90,17 @@ test("Payku hosted checkout is restricted to the admin pilot and first-party HTT
     assert.equal(opts.redirect,"error")
     return Response.json({id:"trx1", status:"pending", url})
   })
-  for (url of ["https://app.payku.cl/pay","https://checkout.payku.com/pay","https://pago.payku.cl/pay"]) {
+  for (url of ["https://app.payku.cl/pay","https://app.payku.com/pay"]) {
     assert.equal((await createPaykuPayment(input)).url,url)
   }
-  for (url of ["http://app.payku.cl/pay","https://app.payku.cl:9000","https://app.payku.cl.evil.test/",
+  for (url of ["https://checkout.payku.com/pay","https://pago.payku.cl/pay","http://app.payku.cl/pay","https://app.payku.cl:9000","https://app.payku.cl.evil.test/",
     "https://evilpayku.com", "https://test@payku.com","https://payku.cl@evil.test","https://des.payku.cl",
     "https://sandbox.payku.com","https://untrusted.sub.payku.com","blob:https://app.payku.cl/id"]) {
     await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
   }
-  url = "https://checkout.payku.com/pay"
-  process.env.RAFFLES_PAYMENT_PROVIDER = "flow"
-  await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
+  url = "https://app.payku.com/pay"
+  process.env.RAFFLES_PAYMENT_PROVIDER = "payku"
+  assert.equal((await createPaykuPayment(input)).url,url)
   Object.assign(process.env, { VERCEL_ENV:"preview", RAFFLES_REHEARSAL:"isolated", RAFFLES_PAYKU_SANDBOX_TOKEN:"test-only", RAFFLES_PAYMENT_PROVIDER:"payku-admin" })
   await assert.rejects(createPaykuPayment(input), {message:"payku_invalid_origin"})
   url = "https://des.payku.cl/pay"

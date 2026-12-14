@@ -91,15 +91,11 @@ export async function createPaykuPayment(input: {
   const url = new URL(data.url)
   // Only accept the URL returned directly by the authenticated Payku POST.
   // The hosted checkout can be served separately from the API. Keep sandbox isolated.
-  const pilot = gateway === "https://app.payku.cl" && process.env.RAFFLES_PAYMENT_PROVIDER === "payku-admin"
-  const hosted = /^(?:[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.)?payku\.(?:cl|com)$/.test(url.hostname)
-  const nonProduction = /^(?:des|dev|test|testing|sandbox|staging|qa|demo)/.test(url.hostname)
+  const productionCheckout = gateway === "https://app.payku.cl" && url.origin === "https://app.payku.com"
   if (url.protocol !== "https:" || url.port || url.username || url.password ||
-      (url.origin !== gateway && !(pilot && hosted && !nonProduction))) {
+      (url.origin !== gateway && !productionCheckout)) {
     throw new Error("payku_invalid_origin")
   }
-  // Record only the vetted host to pin production to the observed checkout.
-  if (pilot) console.info("raffles_payku_checkout_host", url.hostname)
   return { token: data.id, url: url.href, rates }
 }
 
