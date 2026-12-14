@@ -1,3 +1,4 @@
+import { ticketLookupEmail } from "@/lib/raffles/emails/ticketLookupEmail"
 import { createHmac, randomInt } from "node:crypto"
 import { Resend } from "resend"
 import { z } from "zod"
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
       from: "ImpulsaSueños <tickets@impulsasuenos.com>",
       to: email,
       subject: "Código para consultar tus participaciones · ImpulsaSueños",
+      html: ticketLookupEmail(pin),
       text: "Tu código para consultar tus participaciones es " + pin +
         ". Vence en 5 minutos y solo se puede usar una vez. No lo compartas. Si no lo solicitaste, ignora este mensaje."
     })
