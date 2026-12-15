@@ -64,9 +64,13 @@ if (!auth.authorized) {
       if(error||!Array.isArray(rows))throw Error("performance_unavailable")
       return NextResponse.json({rows,summary:summary.data},{headers:{"Cache-Control":"private, no-store"}})
     }
-    const {data,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_scope:scope})
+    const db=supabase.schema("raffles")
+    const [{data,error},first]=await Promise.all([
+      db.rpc("admin_metrics_v1",{p_scope:scope}),
+      scope==="sales"?db.rpc("first_sale_review_v1"):Promise.resolve(null)
+    ])
     if (error || !data) throw error || new Error("admin_metrics_unavailable")
-    return NextResponse.json({...data,scope},{headers:{"Cache-Control":"private, no-store"}})
+    return NextResponse.json({...data,scope,firstSale:first?.data??null},{headers:{"Cache-Control":"private, no-store"}})
   } catch {
     return NextResponse.json({error:"admin_metrics_unavailable"},{status:500})
   }
