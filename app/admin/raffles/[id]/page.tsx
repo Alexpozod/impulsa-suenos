@@ -132,7 +132,7 @@ export default function AdminRaffleDetailPage() {
 
       <PageHeader
         title={`🎟️ ${raffle.title || "Raffle"}`}
-        description={raffle.slug}
+        description={raffle.slug + " · Indicadores de ventas reales. El inventario y las tablas históricas incluyen pruebas."}
       />
 
       {/* KPI */}
@@ -166,7 +166,7 @@ export default function AdminRaffleDetailPage() {
 
         <MetricCard
           title="Emitidos por compras"
-          value={metrics.paidTickets || 0}
+          value={metrics.issued || 0}
         />
 
         <MetricCard

@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { createClient } from "@supabase/supabase-js"
 
 import { calculateAffiliateWallet }
@@ -112,7 +113,7 @@ const { data: affiliatePayments } =
       amount_clp,
       status,
       created_at
-    `)
+    `).gt("created_at",testCutoff)
 
 /* =========================================
    LEDGER
@@ -121,7 +122,7 @@ const { data: affiliatePayments } =
 const { data: ledger } =
 await supabase
 .schema("raffles")
-.from("ledger")
+.from("commercial_ledger_v1")
 .select(`
 id,
 created_at,
@@ -258,7 +259,7 @@ await supabase
     processed_at,
     rejection_reason,
     created_at
-  `)
+  `).gt("created_at",testCutoff)
   .eq("affiliate_id", affiliateId)
   .order("created_at", {
     ascending: false

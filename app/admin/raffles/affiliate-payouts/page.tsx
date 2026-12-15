@@ -1,4 +1,6 @@
 "use client"
+import { testCutoff } from "@/lib/raffles/commercialStart"
+
 
 import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/src/lib/supabase"
@@ -318,6 +320,7 @@ item.amount_clp||0
 item.status
 
 }
+{item.created_at && Date.parse(item.created_at) <= Date.parse(testCutoff) && <span className="ml-2 font-semibold">Prueba</span>}
 
 </td>
 

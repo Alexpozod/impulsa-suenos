@@ -1,8 +1,8 @@
 "use client"
 
 const choices = [
-  ["all","Todos los cobros"],
-  ["sales","Sin pruebas identificadas"],
+  ["sales","Ventas reales"],
+  ["all","Historial completo"],
   ["tests","Solo pruebas"]
 ]
 const clp = (n:number) => "$" + Number(n).toLocaleString("es-CL",{maximumFractionDigits:2})
@@ -16,7 +16,7 @@ export default function ReportScope({report,change}:{report:any,change:(scope:st
         className={`rounded-xl px-4 py-2 font-semibold ${report.scope===id?"bg-[#7048E8] text-white":"bg-[#EDE8FD]"}`}
         onClick={()=>change(id)}>{label}</button>)}
     </div>
-    <p className="text-sm">Las pruebas incluyen el sorteo TEST FLOW y los dos cobros piloto de Payku. El historial de pagos conserva todos los movimientos.</p>
+    <p className="text-sm">Las operaciones hasta el 15 de diciembre de 2026 a las 11:49:11 (Chile) se clasifican como pruebas. El historial conserva los cobros originales.</p>
     <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
       {[
         ["Cobrado hoy en Chile",clp(report.revenueToday)],["Descuentos",clp(report.discounts)],

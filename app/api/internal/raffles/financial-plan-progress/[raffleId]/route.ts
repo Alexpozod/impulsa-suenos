@@ -66,7 +66,7 @@ exists:false
 
 }
 
-const {data: totals,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_raffle:raffleId,p_scope:"all"})
+const {data: totals,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_raffle:raffleId,p_scope:"sales"})
 if (error || !totals) throw error || new Error("metrics_unavailable")
 const revenue = totals.revenue
 const soldTickets = totals.tickets

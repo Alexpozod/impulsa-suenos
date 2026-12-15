@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -61,7 +62,7 @@ export async function getAffiliateSales(
         title,
         slug
       )
-    `);
+    `).gt("created_at",testCutoff);
 
   /* =========================================
      PAYMENTS
@@ -78,7 +79,7 @@ export async function getAffiliateSales(
       amount_clp,
       status,
       created_at
-    `);
+    `).gt("created_at",testCutoff);
 
     /* =========================================
    LEDGER
@@ -87,7 +88,7 @@ export async function getAffiliateSales(
 const { data: ledger } =
   await supabase
     .schema("raffles")
-    .from("ledger")
+    .from("commercial_ledger_v1")
     .select(`
       amount_clp,
       metadata

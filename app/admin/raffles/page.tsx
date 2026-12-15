@@ -282,7 +282,7 @@ useEffect(() => {
 
 }, [])
 
-async function loadDashboard(scope="all"){
+async function loadDashboard(scope="sales"){
 
   try{
 

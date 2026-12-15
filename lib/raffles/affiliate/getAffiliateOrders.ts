@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { createClient } from "@supabase/supabase-js"
 
 const supabase = createClient(
@@ -30,7 +31,7 @@ export async function getAffiliateOrders(){
         title,
         slug
       )
-    `)
+    `).gt("created_at",testCutoff)
 
   if(error){
 

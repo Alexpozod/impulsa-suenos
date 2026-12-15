@@ -351,7 +351,7 @@ async function exportExcel(
       >
 
         <MetricCard
-          title="Revenue"
+          title="Ventas reales"
           value={`$${totalRevenue.toLocaleString()}`}
         />
 
@@ -361,7 +361,7 @@ async function exportExcel(
         />
 
         <MetricCard
-          title="Sold Tickets"
+          title="Tickets comerciales"
           value={soldTickets}
         />
 

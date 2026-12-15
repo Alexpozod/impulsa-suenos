@@ -11,131 +11,14 @@ export async function calculateAffiliateWallet(
 
 ) {
 
-  const { data, error } =
-    await supabase
-      .schema("raffles")
-      .from("ledger")
-      .select(
-        "type,amount_clp,status"
-      )
-      .contains(
-        "metadata",
-        {
-          affiliateId
-        }
-      )
-
-  if (error || !data) {
-
-    return {
-
-      generated: 0,
-
-      available: 0,
-
-      paid: 0,
-
-      pending: 0
-
-    }
-
-  }
-
-  let generated = 0
-    let paid = 0
-    let pending = 0
-
-  for (const row of data) {
-
-    const amount =
-      Math.abs(
-        Number(
-          row.amount_clp || 0
-        )
-      )
-
-    if (
-      row.type ===
-      "affiliate_commission"
-    ) {
-
-      generated += amount
-
-    }
-
-    if (
-      row.type ===
-      "affiliate_payout"
-    ) {
-
-      paid += amount
-
-    }
-
-  }
-
-  const {
-
-  data: pendingRequests
-
-} = await supabase
-  .schema("raffles")
-  .from(
-    "affiliate_payout_requests"
-  )
-  .select(
-    "amount_clp"
-  )
-  .eq(
-    "affiliate_id",
-    affiliateId
-  )
-  .eq(
-    "status",
-    "pending"
-  )
-
-pending =
-  (pendingRequests ?? [])
-    .reduce(
-
-      (
-        sum:number,
-        row:any
-      ) =>
-
-        sum +
-
-        Math.abs(
-
-          Number(
-            row.amount_clp || 0
-          )
-
-        ),
-
-      0
-
-    )
-
-  const available =
-  Math.max(
-    generated -
-    paid -
-    pending,
-    0
-  )
-
+  const { data, error } = await supabase.schema("raffles")
+    .rpc("affiliate_payout_wallet", { p_affiliate_id: affiliateId }).single()
+  if (error || !data) throw new Error("affiliate_wallet_unavailable")
+  const row = data as Record<string,number | string>
   return {
-
-  generated,
-
-  paid,
-
-  pending,
-
-  available
-
-}
-
+    generated: Number(row.generated),
+    paid: Number(row.paid),
+    pending: Number(row.pending),
+    available: Number(row.available)
+  }
 }

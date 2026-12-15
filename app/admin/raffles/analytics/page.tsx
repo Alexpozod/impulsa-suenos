@@ -47,7 +47,7 @@ const revenueChart =
 
   }, [])
 
-  async function load(scope="all") {
+  async function load(scope="sales") {
 
     try {
 

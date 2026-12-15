@@ -48,7 +48,7 @@ if (!auth.authorized) {
 
 }
 
-    const scope = new URL(req.url).searchParams.get("scope") || "all"
+    const scope = new URL(req.url).searchParams.get("scope") || "sales"
     if (!["all","sales","tests"].includes(scope)) return NextResponse.json({error:"invalid_scope"},{status:400})
     const {data,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_scope:scope})
     if (error || !data) throw error || new Error("admin_metrics_unavailable")

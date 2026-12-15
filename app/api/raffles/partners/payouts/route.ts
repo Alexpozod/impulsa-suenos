@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
       await supabase
         .schema("raffles")
         .from("affiliate_payout_requests")
-        .select("id, affiliate_id, amount_clp, status, processed_by, processed_at, rejection_reason, created_at")
+        .select("id, affiliate_id, amount_clp, status, processed_by, processed_at, rejection_reason, created_at").gt("created_at",testCutoff)
         .eq("affiliate_id", affiliate.id)
         .order("created_at", {
           ascending: false

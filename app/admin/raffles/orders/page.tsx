@@ -39,6 +39,7 @@ export default function RaffleOrdersPage() {
       pendingOrders: 0
     })
 
+  const [scope, setScope] = useState("sales")
   const [page, setPage] =
     useState(1)
 
@@ -52,7 +53,7 @@ export default function RaffleOrdersPage() {
 
     load()
 
-  }, [page, status])
+  }, [page, status, scope])
 
   async function load() {
 
@@ -63,7 +64,7 @@ export default function RaffleOrdersPage() {
       const params =
         new URLSearchParams({
 
-          page: String(page),
+          page: String(page), scope,
 
           limit: "20",
 
@@ -133,6 +134,11 @@ export default function RaffleOrdersPage() {
   description="Órdenes y compras de sorteos"
 />
 
+      <label>Mostrar <select className="rounded-xl border p-2" value={scope} onChange={e=>{setPage(1); setScope(e.target.value)}}>
+        <option value="sales">Operaciones reales</option>
+        <option value="tests">Solo pruebas</option>
+        <option value="all">Historial completo</option>
+      </select></label>
       {/* KPI */}
 
       <div

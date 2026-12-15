@@ -242,7 +242,7 @@ const totalTickets =
 ========================= */
 
 const {data: summary,error: summaryError} = await supabase.schema("raffles")
-  .rpc("admin_metrics_v1",{p_raffle:raffle_id,p_scope:"all"})
+  .rpc("admin_metrics_v1",{p_raffle:raffle_id,p_scope:"sales"})
 if (summaryError || !summary) throw summaryError || new Error("metrics_unavailable")
 
 const {

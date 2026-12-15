@@ -155,7 +155,7 @@ await requireRaffleAdmin({
     // =========================
 
     const {data: totals,error: statsError} = await supabase.schema("raffles")
-      .rpc("admin_list_metrics_v1",{ids:raffleIds})
+      .rpc("commercial_list_metrics_v1",{ids:raffleIds})
     if (statsError || !totals) throw statsError || new Error("metrics_unavailable")
     const raffles = data.map(raffle => ({...raffle,...totals[raffle.id]}))
 

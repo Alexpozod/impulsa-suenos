@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { NextResponse }
 from "next/server"
 
@@ -80,6 +81,7 @@ export async function GET(
     const { searchParams } =
       new URL(req.url)
 
+    const scope = searchParams.get("scope") || "sales"
     const page =
       Math.max(
         Number(
@@ -130,6 +132,7 @@ export async function GET(
             head: true
           }
         )
+    if (scope !== "all") totalOrdersQuery = totalOrdersQuery.filter("created_at",scope === "tests" ? "lte" : "gt",testCutoff)
 
     let paidOrdersQuery =
       supabase
@@ -146,6 +149,7 @@ export async function GET(
           "status",
           "paid"
         )
+    if (scope !== "all") paidOrdersQuery = paidOrdersQuery.filter("created_at",scope === "tests" ? "lte" : "gt",testCutoff)
 
     let pendingOrdersQuery =
       supabase
@@ -162,6 +166,7 @@ export async function GET(
           "status",
           "pending"
         )
+    if (scope !== "all") pendingOrdersQuery = pendingOrdersQuery.filter("created_at",scope === "tests" ? "lte" : "gt",testCutoff)
 
     if (raffle_id) {
 
@@ -258,6 +263,7 @@ export async function GET(
               revenueBatchSize -
               1
           )
+    if (scope !== "all") revenueQuery = revenueQuery.filter("created_at",scope === "tests" ? "lte" : "gt",testCutoff)
 
       if (raffle_id) {
 
@@ -352,6 +358,7 @@ export async function GET(
           from,
           to
         )
+    if (scope !== "all") query = query.filter("created_at",scope === "tests" ? "lte" : "gt",testCutoff)
 
     if (raffle_id) {
 

@@ -1,3 +1,4 @@
+import { testCutoff } from "@/lib/raffles/commercialStart"
 import { createClient } from "@supabase/supabase-js"
 
 const supabase = createClient(
@@ -22,7 +23,7 @@ export async function getAffiliateAnalytics(
     .select(`
       event_type,
       metadata
-    `)
+    `).gt("created_at",testCutoff)
 
   let clicks = 0
 

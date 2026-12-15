@@ -44,7 +44,7 @@ await context.params
 const { data,error } =
 await supabase
 .schema("raffles")
-.from("ledger")
+.from("commercial_ledger_v1")
 .select(
 "amount_clp,created_at"
 )
