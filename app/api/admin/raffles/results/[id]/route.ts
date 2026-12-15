@@ -263,19 +263,6 @@ export async function DELETE(
       )
     }
 
-    await supabase
-      .schema("raffles")
-      .from("ticket_inventory")
-      .update({
-
-        status: "paid"
-
-      })
-      .eq(
-        "id",
-        result.ticket_inventory_id
-      )
-
     const {
       error
     } =

@@ -66,7 +66,7 @@ export default function RaffleExportsPage() {
   }, [])
 
   async function exportJson(
-    raffle_id: string
+    raffle_id: string, appsorteos=false
   ) {
 
     try {
@@ -95,40 +95,20 @@ export default function RaffleExportsPage() {
             },
 
             body: JSON.stringify({
-              raffle_id
+              raffle_id, format:appsorteos?"appsorteos":"json"
             })
 
           }
         )
 
-      const json =
-        await res.json()
-
       if (!res.ok) {
-
-        alert(
-          json?.error ||
-          "Export failed"
-        )
-
+        const json=await res.json()
+        alert(json.error || "No se pudo descargar el listado")
         return
       }
-
-      const blob =
-        new Blob(
-          [
-            JSON.stringify(
-              json,
-              null,
-              2
-            )
-          ],
-          {
-            type:
-              "application/json"
-          }
-        )
-
+      const blob = appsorteos ? await res.blob() : new Blob([JSON.stringify(await res.json(),null,2)],{type:"application/json"})
+      const count=res.headers.get("X-Ticket-Count")
+      const hash=res.headers.get("X-List-SHA256")
       const url =
         window.URL.createObjectURL(blob)
 
@@ -138,11 +118,12 @@ export default function RaffleExportsPage() {
       a.href = url
 
       a.download =
-        "raffle-export.json"
+        appsorteos ? `AppSorteos-${raffle_id}-${count}-${hash?.slice(0,12)}.txt` : `participantes-${raffle_id}.json`
 
       a.click()
 
       window.URL.revokeObjectURL(url)
+      if(appsorteos) alert(`Listado de ${count} participaciones. Comprueba que AppSorteos cargue esa misma cantidad antes de sortear.`)
 
     } catch (error) {
 
@@ -153,7 +134,7 @@ export default function RaffleExportsPage() {
   }
 
   async function exportExcel(
-    raffle_id: string
+    raffle_id: string, full=false
   ) {
 
     try {
@@ -185,7 +166,7 @@ export default function RaffleExportsPage() {
 
   raffle_id,
 
-  export_type: "full"
+  export_type: full ? "full" : "tickets"
 
 })
 
@@ -217,7 +198,7 @@ export default function RaffleExportsPage() {
       a.href = url
 
       a.download =
-        "raffle-export.xlsx"
+        full ? `auditoria-${raffle_id}.xlsx` : `participantes-${raffle_id}.xlsx`
 
       a.click()
 
@@ -245,11 +226,11 @@ export default function RaffleExportsPage() {
             font-bold
           "
         >
-          📤 Exports
+          Exportar participantes
         </h1>
 
         <p className="text-[#002314] mt-1">
-          Exports oficiales y auditoría
+          Para AppSorteos usa el TXT con un código por participación. Los archivos Excel y JSON incluyen datos privados y son de uso interno.
         </p>
 
       </div>
@@ -396,10 +377,12 @@ export default function RaffleExportsPage() {
 
                     <div
                       className="
-                        flex gap-2
+                        flex flex-wrap gap-2
                       "
                     >
 
+                      <button className="rounded-xl bg-[#002314] text-white text-sm px-3 py-2" onClick={()=>exportJson(raffle.id,true)}>AppSorteos · TXT</button>
+                      <button className="rounded-xl bg-[#EDE8FD] text-sm px-3 py-2" onClick={()=>exportExcel(raffle.id,true)}>Auditoría completa</button>
                       <button
                         onClick={() =>
                           exportJson(
@@ -431,7 +414,7 @@ export default function RaffleExportsPage() {
                           text-sm
                         "
                       >
-                        Excel
+                        Participantes · Excel
                       </button>
 
                     </div>

@@ -11,7 +11,7 @@ type Raffle = {
   slug: string
   status: string
   revenue: number
-  tickets_sold: number
+  sold_ticket_count: number
 }
 
 export default function RaffleResultsPage() {
@@ -82,7 +82,7 @@ export default function RaffleResultsPage() {
 
       <p className="mt-2 text-[#002314]">
 
-        Registro manual de ganadores
+        Registro de ganadores seleccionados en AppSorteos
       </p>
 
       <div className="mt-8">
@@ -136,13 +136,13 @@ export default function RaffleResultsPage() {
 
                   {" "}
 
-                  {raffle.tickets_sold}
+                  {raffle.sold_ticket_count}
 
                 </div>
 
                 <div className="text-sm text-[#002314]">
 
-                  Revenue:
+                  Recaudación:
 
                   {" "}
 

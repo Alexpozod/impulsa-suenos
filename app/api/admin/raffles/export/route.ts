@@ -1,4 +1,5 @@
-import { readExport } from "@/lib/raffles/admin/readExport"
+import { drawParticipants } from "@/lib/raffles/admin/drawParticipants"
+
 import crypto from "crypto"
 
 import { NextResponse }
@@ -28,7 +29,8 @@ const supabase =
 const schema = z.object({
 
   raffle_id:
-    z.string().uuid()
+    z.string().uuid(),
+  format:z.enum(["json","appsorteos"]).optional()
 
 })
 
@@ -170,160 +172,29 @@ await requireRaffleAdmin({
        LOAD VALID TICKETS
     ========================================= */
 
-    const { data: tickets, error } =
-      await readExport((start,end)=>supabase
-        .schema("raffles")
-        .from("ticket_inventory")
-        .select(`
-          id,
-          ticket_code,
-          ticket_number,
-          buyer_email,
-          created_at,
-          order_id,
-          payment_id
-        `)
-                .eq("raffle_id", raffle_id)
-        .in("status", [
-          "paid",
-          "complimentary"
-        ])
-        .order(
-          "ticket_number",
-          {
-            ascending: true
-          }
-        ).order("id").range(start,end))
-
-    if (error) {
-
-      console.error(
-        "export tickets error",
-        error
-      )
-
-      return NextResponse.json(
-        {
-          error:
-            "tickets_load_failed"
-        },
-        {
-          status: 500
-        }
-      )
+    const draw = await drawParticipants(supabase,raffle_id).catch((err:unknown)=>({
+      error:err instanceof Error ? err.message : "Error al cargar participaciones."
+    }))
+    if ("error" in draw) return NextResponse.json({error:draw.error},{status:409})
+    const {tickets}=draw
+    if (parsed.data.format==="appsorteos") {
+      const {data:n,error:recordError}=await supabase.schema("raffles").rpc("record_draw_export_v1",{
+        rid:raffle_id,digest_hex:draw.hash,actor:user.id
+      })
+      if (recordError || Number(n)!==tickets.length) return NextResponse.json({error:"No se pudo confirmar el listado. Revisa el cierre y vuelve a exportar."},{status:409})
+      return new Response(draw.body,{headers:{
+        "Content-Type":"text/plain; charset=utf-8","Cache-Control":"private, no-store",
+        "Content-Disposition":'attachment; filename="appsorteos-'+raffle_id+'.txt"',
+        "X-List-SHA256":draw.hash,"X-Ticket-Count":String(tickets.length)
+      }})
     }
-
-        /* =========================================
-       LOAD PARTICIPANT ORDERS
-    ========================================= */
-
-    const {
-      data: participantOrdersData,
-      error: participantOrdersError
-    } =
-      await readExport((start,end)=>supabase
-        .schema("raffles")
-        .from("orders")
-        .select(`
-          id,
-          buyer_name,
-          buyer_email,
-          buyer_phone,
-          student_debt_amount_clp
-        `)
-        .eq("raffle_id", raffle_id).order("id").range(start,end))
-
-    if (participantOrdersError) {
-
-      console.error(
-        "export participant orders error",
-        participantOrdersError
-      )
-
-      return NextResponse.json(
-        {
-          error:
-            "participant_orders_load_failed"
-        },
-        {
-          status: 500
-        }
-      )
-    }
-
-    const participantOrders =
-      participantOrdersData || []
-
-    const participantOrderMap =
-      new Map(
-        participantOrders.map(
-          order => [
-            order.id,
-            order
-          ]
-        )
-      )
-
-    const enrichedTickets =
-      (tickets || []).map(
-        ticket => {
-
-          const order =
-            participantOrderMap.get(
-              ticket.order_id
-            )
-
-          const declaredDebt =
-            order
-              ?.student_debt_amount_clp ==
-            null
-              ? null
-              : Number(
-                  order
-                    .student_debt_amount_clp
-                )
-
-          const maximumPayable =
-            declaredDebt == null
-              ? null
-              : Math.min(
-                  declaredDebt,
-                  5000000
-                )
-
-          return {
-
-            ...ticket,
-
-            buyer_name:
-              order?.buyer_name ??
-              null,
-
-            buyer_email:
-              order?.buyer_email ??
-              ticket.buyer_email ??
-              null,
-
-            buyer_phone:
-              order?.buyer_phone ??
-              null,
-
-            student_debt_amount_clp:
-              declaredDebt,
-
-            maximum_payable_clp:
-              maximumPayable
-
-          }
-
-        }
-      )
 
     /* =========================================
        EXPORT SNAPSHOT
     ========================================= */
 
     const exportPayload = {
+      list_sha256:draw.hash,
 
       exported_at:
         new Date().toISOString(),
@@ -355,7 +226,7 @@ await requireRaffleAdmin({
       },
 
             tickets:
-        enrichedTickets
+        tickets
 
     }
 

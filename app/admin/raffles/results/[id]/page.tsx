@@ -465,7 +465,7 @@ async function registerWinner() {
               raffleId,
 
             ticket_code:
-              ticketCode,
+              ticketCode.trim().toUpperCase(),
 
             prize_position:
               Number(
@@ -534,9 +534,7 @@ async function registerWinner() {
 
         <p className="text-[#002314] mt-2">
 
-          Sorteo:
-          {" "}
-          {raffleId}
+          Ingresa el código elegido por AppSorteos y su posición. Usa la misma lista que descargaste en Exportaciones.
 
         </p>
 

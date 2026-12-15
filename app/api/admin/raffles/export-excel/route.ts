@@ -1,3 +1,4 @@
+import { drawParticipants } from "@/lib/raffles/admin/drawParticipants"
 import { readExport } from "@/lib/raffles/admin/readExport"
 import crypto from "crypto"
 
@@ -176,99 +177,11 @@ await requireRaffleAdmin({
        LOAD VALID TICKETS
     ========================================= */
 
-    const { data: tickets, error } =
-      await readExport((start,end)=>supabase
-        .schema("raffles")
-        .from("ticket_inventory")
-        .select(`
-          id,
-          ticket_code,
-          ticket_number,
-          buyer_email,
-          created_at,
-          order_id,
-          payment_id
-        `)
-                .eq("raffle_id", raffle_id)
-        .in("status", [
-          "paid",
-          "complimentary"
-        ])
-        .order(
-          "ticket_number",
-          {
-            ascending: true
-          }
-        ).order("id").range(start,end))
-
-    if (error) {
-
-      console.error(
-        "export excel tickets error",
-        error
-      )
-
-      return NextResponse.json(
-        {
-          error:
-            "tickets_load_failed"
-        },
-        {
-          status: 500
-        }
-      )
-    }
-
-/* =========================================
-   LOAD PARTICIPANT ORDERS
-========================================= */
-
-const {
-  data: participantOrdersData,
-  error: participantOrdersError
-} =
-  await readExport((start,end)=>supabase
-    .schema("raffles")
-    .from("orders")
-    .select(`
-      id,
-      buyer_name,
-      buyer_email,
-      buyer_phone,
-      student_debt_amount_clp
-    `)
-    .eq("raffle_id", raffle_id).order("id").range(start,end))
-
-if (participantOrdersError) {
-
-  console.error(
-    "export excel participant orders error",
-    participantOrdersError
-  )
-
-  return NextResponse.json(
-    {
-      error:
-        "participant_orders_load_failed"
-    },
-    {
-      status: 500
-    }
-  )
-}
-
-const participantOrders =
-  participantOrdersData || []
-
-const participantOrderMap =
-  new Map(
-    participantOrders.map(
-      order => [
-        order.id,
-        order
-      ]
-    )
-  )
+    const draw = await drawParticipants(supabase,raffle_id).catch((err:unknown)=>({
+      error:err instanceof Error ? err.message : "Error al cargar participaciones."
+    }))
+    if ("error" in draw) return NextResponse.json({error:draw.error},{status:409})
+    const {tickets}=draw
 
 /* =========================================
    LOAD FINANCIAL DATA
@@ -336,8 +249,7 @@ if (
 
       tickets,
 
-      participant_orders:
-        participantOrders
+      list_sha256: draw.hash
 
     }
 
@@ -355,75 +267,14 @@ if (
        EXCEL ROWS
     ========================================= */
 
-        const rows = (tickets || [])
-      .map(ticket => {
-
-        const order =
-          participantOrderMap.get(
-            ticket.order_id
-          )
-
-        const declaredDebt =
-          order
-            ?.student_debt_amount_clp ==
-          null
-            ? null
-            : Number(
-                order
-                  .student_debt_amount_clp
-              )
-
-        const maximumPayable =
-          declaredDebt == null
-            ? null
-            : Math.min(
-                declaredDebt,
-                5000000
-              )
-
-        return {
-
-          ticket_code:
-            ticket.ticket_code,
-
-          internal_ticket_number:
-            ticket.ticket_number,
-
-          buyer_name:
-            order?.buyer_name ??
-            null,
-
-          buyer_email:
-            order?.buyer_email ??
-            ticket.buyer_email ??
-            null,
-
-          buyer_phone:
-            order?.buyer_phone ??
-            null,
-
-          student_debt_amount_clp:
-            declaredDebt,
-
-          maximum_payable_clp:
-            maximumPayable,
-
-          order_id:
-            ticket.order_id,
-
-          payment_id:
-            ticket.payment_id,
-
-          created_at:
-            ticket.created_at
-
-        }
-
-      })
-
-    /* =========================================
-       WORKBOOK
-    ========================================= */
+    const rows = tickets.map(t=>({
+      ticket_code:t.ticket_code,internal_ticket_number:t.ticket_number,
+      buyer_name:t.buyer_name,buyer_email:t.buyer_email,buyer_phone:t.buyer_phone,
+      student_debt_amount_clp:t.student_debt_amount_clp,maximum_payable_clp:t.maximum_payable_clp,
+      order_id:t.order_id,payment_id:t.payment_id,created_at:t.created_at,
+      entry_type:t.entry_type,ordered_quantity:t.quantity,bonus_per_order:t.bonus,
+      total_per_order_clp:t.total_clp,coupon:t.coupon
+    }))
 
     const workbook =
       XLSX.utils.book_new()
@@ -453,6 +304,7 @@ if (
         export_hash:
           exportHash,
 
+        list_sha256:draw.hash,
         valid_tickets:
           tickets?.length || 0
 
@@ -546,6 +398,7 @@ if (
 
       headers: {
 
+        "Cache-Control":"private, no-store",
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 

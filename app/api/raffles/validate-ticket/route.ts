@@ -140,14 +140,12 @@ if (
             status
           )
         `)
-        .or(`
-          ticket_code.eq.${ticket},
-          ticket_number.eq.${ticket}
-        `)
+        .eq(/^\d+$/.test(ticket) ? "ticket_number" : "ticket_code",ticket)
         .in(
           "status",
           [
             "paid",
+            "complimentary",
             "winner"
           ]
         )

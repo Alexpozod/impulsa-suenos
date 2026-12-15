@@ -17,13 +17,13 @@ const schema = z.object({
     z.string().uuid(),
 
   ticket_code:
-    z.string().min(1),
+    z.string().trim().toUpperCase().min(1),
 
   prize_position:
     z.number().int().min(1),
 
   prize_title:
-    z.string().min(1),
+    z.string().trim().min(1),
 
   visibility_mode:
     z.enum([
@@ -270,133 +270,12 @@ export async function POST(
 
     } = parsed.data
 
-    /* =========================
-       LOAD TICKET
-    ========================= */
-
-    const {
-      data: ticket
-    } =
-      await supabase
-        .schema("raffles")
-        .from("ticket_inventory")
-        .select("*")
-        .eq(
-          "raffle_id",
-          raffle_id
-        )
-        .eq(
-          "ticket_code",
-          ticket_code
-        )
-        .maybeSingle()
-
-    if (!ticket) {
-
-      return NextResponse.json(
-        {
-          error:
-            "ticket_not_found"
-        },
-        {
-          status: 404
-        }
-      )
-    }
-
-    if (
-      ticket.status !== "paid"
-    ) {
-
-      return NextResponse.json(
-        {
-          error:
-            "ticket_not_paid"
-        },
-        {
-          status: 400
-        }
-      )
-    }
-
-    /* =========================
-       DUPLICATE CHECK
-    ========================= */
-
-    const {
-      data: existingResult
-    } =
-      await supabase
-        .schema("raffles")
-        .from("raffle_results")
-        .select("id")
-        .eq(
-          "ticket_inventory_id",
-          ticket.id
-        )
-        .maybeSingle()
-
-    if (
-      existingResult
-    ) {
-
-      return NextResponse.json(
-        {
-          error:
-            "winner_already_registered"
-        },
-        {
-          status: 409
-        }
-      )
-    }
-
-    /* =========================
-       LOAD ORDER
-    ========================= */
-
-    let winner_name =
-      null
-
-    let winner_email =
-      null
-
-    let winner_phone =
-      null
-
-    if (
-      ticket.order_id
-    ) {
-
-      const {
-        data: order
-      } =
-        await supabase
-          .schema("raffles")
-          .from("orders")
-          .select(`
-            buyer_name,
-            buyer_email,
-            buyer_phone
-          `)
-          .eq(
-            "id",
-            ticket.order_id
-          )
-          .maybeSingle()
-
-      winner_name =
-        order?.buyer_name ||
-        null
-
-      winner_email =
-        order?.buyer_email ||
-        null
-
-      winner_phone =
-        order?.buyer_phone ||
-        null
-    }
+    const {data:ticket,error:lookupError}=await supabase.schema("raffles")
+      .from("draw_entries_v1").select("id,ticket_code,ticket_number,buyer_name,buyer_email,buyer_phone")
+      .eq("raffle_id",raffle_id).eq("ticket_code",ticket_code).maybeSingle()
+    if (lookupError) throw lookupError
+    if (!ticket) return NextResponse.json({error:"Código no habilitado para este sorteo finalizado."},{status:409})
+    const {buyer_name:winner_name,buyer_email:winner_email,buyer_phone:winner_phone}=ticket
 
     /* =========================
        CREATE RESULT
@@ -444,43 +323,13 @@ export async function POST(
         .select()
         .single()
 
-    if (
-      resultError ||
-      !result
-    ) {
-
-      console.error(
-        resultError
-      )
-
-      return NextResponse.json(
-        {
-          error:
-            "result_create_failed"
-        },
-        {
-          status: 500
-        }
-      )
+    if (resultError || !result) {
+      const msg=resultError?.message
+      const reason=resultError?.code==="23505" || msg==="draw_ineligible" ? "El ticket o la posición ya se registró." :
+        msg==="draw_export_required" ? "Primero descarga la lista oficial de AppSorteos." :
+        "No se pudo validar el listado. Revisa el cierre y la exportación."
+      return NextResponse.json({error:reason},{status:409})
     }
-
-    /* =========================
-       UPDATE TICKET
-    ========================= */
-
-    await supabase
-      .schema("raffles")
-      .from("ticket_inventory")
-      .update({
-
-        status:
-          "winner"
-
-      })
-      .eq(
-        "id",
-        ticket.id
-      )
 
     return NextResponse.json({
 
