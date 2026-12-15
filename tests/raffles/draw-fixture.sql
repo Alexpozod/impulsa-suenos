@@ -5,7 +5,7 @@ p uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); t uuid:=gen_random_uuid();
 b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); h text;
 begin
  insert into pg_temp.admin_users(user_id,active,role) values(a,true,'raffle_admin');
- insert into pg_temp.raffles(id,status) values(r,'ended');
+ insert into pg_temp.raffles(id,status) values(r,'active');
  insert into pg_temp.orders(id,raffle_id,quantity,total_clp,status,source,created_at,metadata)
  values(o,r,1,5000,'paid','web',now(),'{"quote":{"finalQuantity":2,"bonusQuantity":1}}'),
  (g,r,1,0,'paid','admin_complimentary',now(),'{}');
@@ -13,6 +13,7 @@ begin
  insert into pg_temp.ticket_inventory(id,raffle_id,ticket_number,ticket_code,order_id,payment_id,status)
  values(t,r,1,'MAC/00001',o,p,'paid'),(b,r,2,'MAC/00002',o,p,'paid'),(c,r,3,'MAC/00003',g,null,'complimentary');
  insert into pg_temp.order_tickets(order_id,ticket_id) values(o,t),(o,b),(g,c);
+ update pg_temp.raffles set status='ended' where id=r;
  h:=pg_temp.draw_hash_v1(r);
  if h is distinct from encode(sha256(convert_to(E'MAC/00001\nMAC/00002\nMAC/00003','UTF8')),'hex') then raise exception 'hash'; end if;
  perform pg_temp.record_draw_export_v1(r,h,a);
