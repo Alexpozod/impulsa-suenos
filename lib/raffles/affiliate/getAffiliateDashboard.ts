@@ -41,16 +41,6 @@ export async function getAffiliateDashboard(
     .eq("affiliate_id", affiliateId)
     .maybeSingle();
 
-console.log(
-  "affiliate",
-  affiliate
-);
-
-console.log(
-  "affiliateError",
-  affiliateError
-);
-
   if (!affiliate) {
 
   return {

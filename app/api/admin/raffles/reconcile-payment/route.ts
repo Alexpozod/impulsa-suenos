@@ -1,3 +1,4 @@
+import { recoverPayment } from "@/lib/raffles/payku/recoverPayment"
 import { NextResponse }
 from "next/server"
 
@@ -87,6 +88,12 @@ if (!auth.authorized) {
           status: 404
         }
       )
+    }
+
+    if (payment.provider === "payku") {
+      const processed = await recoverPayment(payment.id)
+      return processed ? NextResponse.json({ok:true, processed:true})
+        : NextResponse.json({error:"review_required"}, {status:409})
     }
 
     if (payment.provider !== "flow") {

@@ -26,7 +26,7 @@ const now =
 new Date().toISOString()
 
 const {
-data:rules
+data:rules, error
 }
 =
 await supabase
@@ -41,6 +41,7 @@ await supabase
 ]
 )
 
+if(error) throw error
 if(!rules?.length){
 
 return {
@@ -64,6 +65,7 @@ null
 for(
 const rule of rules
 ){
+if (rule.raffle_id && rule.raffle_id !== context.raffleId) continue
 
 if(
 rule.starts_at &&
@@ -224,23 +226,5 @@ discount
 
 }
 
-catch(error){
-
-console.error(
-"applyPromotions error",
-error
-)
-
-return {
-
-applied:false,
-
-bonusQuantity:0,
-
-discount:0
-
-}
-
-}
-
+catch { throw new Error("promotion_lookup_failed") }
 }

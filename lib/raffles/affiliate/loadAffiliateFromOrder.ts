@@ -9,7 +9,7 @@ export async function loadAffiliateFromOrder(
   order_id: string
 ) {
 
-  const { data: order } =
+  const { data: order, error } =
     await supabase
       .schema("raffles")
       .from("orders")
@@ -17,48 +17,8 @@ export async function loadAffiliateFromOrder(
       .eq("id", order_id)
       .maybeSingle()
 
-  if (!order) {
-
-    return null
-
-  }
-
-  const metadata =
-    (order.metadata || {}) as any
-
-  const tracking =
-    metadata.tracking || {}
-
-  /*
-  =====================================
-
-  Nuevo modelo comercial.
-
-  commercialCode es la fuente de verdad.
-
-  Compatibilidad para órdenes antiguas.
-
-  =====================================
-  */
-
-  const commercialCode =
-
-    tracking.commercialCode ??
-
-    tracking.affiliateCode ??
-
-    tracking.couponCode ??
-
-    tracking.referralCode ??
-
-    null
-
-  return {
-
-    commercialCode,
-
-    metadata
-
-}
-
+  if (error || !order) throw new Error("affiliate_order_lookup_failed")
+  const metadata = order.metadata || {}
+  const code = metadata.tracking?.commercialCode
+  return { commercialCode: typeof code === "string" ? code.trim().toUpperCase() : null, metadata }
 }

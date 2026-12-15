@@ -55,11 +55,6 @@ commercial
 
       )
 
-      console.log(
-  "AFFILIATE COMMISSION",
-  commission
-);
-
     if(
 
       !shouldCreateAffiliateCommission(
@@ -120,30 +115,6 @@ commercial
   if (inserted.reason === "error") {
     throw new Error("affiliate_commission_ledger_failed")
   }
-
-console.log(
-
-  "AFFILIATE_COMMISSION_RESULT",
-
-  {
-
-    payment_id,
-
-    order_id,
-
-    raffle_id,
-
-    inserted:
-
-      inserted.inserted,
-
-    reason:
-
-      inserted.reason ?? null
-
-  }
-
-)
 
 return {
 

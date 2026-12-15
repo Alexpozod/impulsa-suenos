@@ -14,6 +14,11 @@ export async function POST(
     const body =
       await req.json()
 
+    if (!Number.isSafeInteger(body?.quantity) || body.quantity < 1 || body.quantity > 20 ||
+        typeof body.raffle_id !== "string" ||
+        (body.commercialCode != null && typeof body.commercialCode !== "string")) {
+      return NextResponse.json({ error: "invalid_quote" }, { status: 400 })
+    }
     const quote =
       await processQuote({
 
@@ -59,31 +64,11 @@ export async function POST(
 
       })
 
-    return NextResponse.json(
-      quote
-    )
-
+    return NextResponse.json({
+      ...quote,
+      affiliate: quote.affiliate ? { code: quote.affiliate.code } : null
+    })
+  } catch {
+    return NextResponse.json({ error: "quote_unavailable" }, { status: 400 })
   }
-
-  catch(error:any){
-
-    return NextResponse.json(
-
-      {
-
-        error:
-          error?.message
-
-      },
-
-      {
-
-        status:400
-
-      }
-
-    )
-
-  }
-
 }

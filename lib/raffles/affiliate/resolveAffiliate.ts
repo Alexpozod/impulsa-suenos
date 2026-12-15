@@ -33,7 +33,8 @@ export async function resolveAffiliate(
       .eq("active", true)
       .maybeSingle()
 
-  if (error || !data) {
+  if (error) throw new Error("affiliate_lookup_failed")
+  if (!data) {
 
     return {
       found: false

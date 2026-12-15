@@ -85,6 +85,7 @@ export async function trackEvent({
 
     })
 
+if (error?.code === "23505" && event_type === "payment_success") return
 if (error) {
 
   console.error(

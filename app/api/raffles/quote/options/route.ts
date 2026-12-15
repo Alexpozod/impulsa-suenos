@@ -53,36 +53,12 @@ export async function POST(
 
       ok:true,
 
-      packs
-
+      packs: packs.map(pack => ({
+        ...pack,
+        affiliate: pack.affiliate ? { code: pack.affiliate.code } : null
+      }))
     })
-
+  } catch {
+    return NextResponse.json({ error: "quote_unavailable" }, { status: 500 })
   }
-
-  catch(error:any){
-
-    console.error(error)
-
-    return NextResponse.json(
-
-      {
-
-        error:
-
-          error?.message ??
-
-          "server_error"
-
-      },
-
-      {
-
-        status:500
-
-      }
-
-    )
-
-  }
-
 }

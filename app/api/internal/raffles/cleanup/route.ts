@@ -1,3 +1,4 @@
+import { releaseExpiredReservations } from "@/lib/raffles/tickets/releaseExpiredReservations"
 import { NextResponse }
 from "next/server"
 
@@ -177,103 +178,8 @@ if (!authorized) {
           cleanupDate
         )
 
-/* =========================
-   CANCEL OLD PENDING ORDERS
-========================= */
-
-const oldPendingDate =
-  new Date(
-    Date.now() -
-    7 *
-    24 *
-    60 *
-    60 *
-    1000
-  ).toISOString()
-
-const {
-  data: oldOrders
-} =
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .select(`
-      id
-    `)
-    .eq(
-      "status",
-      "pending"
-    )
-    .lte(
-      "created_at",
-      oldPendingDate
-    )
-
-let cancelledOrders = 0
-
-let failedPayments = 0
-
-for (
-  const order of
-  oldOrders || []
-) {
-
-  await supabase
-    .schema("raffles")
-    .from("orders")
-    .update({
-
-      status:
-        "cancelled"
-
-    })
-    .eq(
-      "id",
-      order.id
-    )
-
-  cancelledOrders++
-
-  const {
-    data: payments
-  } =
-    await supabase
-      .schema("raffles")
-      .from("payments")
-      .select("id")
-      .eq(
-        "order_id",
-        order.id
-      )
-      .eq(
-        "status",
-        "pending"
-      )
-
-  for (
-    const payment of
-    payments || []
-  ) {
-
-    await supabase
-      .schema("raffles")
-      .from("payments")
-      .update({
-
-        status:
-          "failed"
-
-      })
-      .eq(
-        "id",
-        payment.id
-      )
-
-    failedPayments++
-
-  }
-
-}
+    const { expiredOrders: cancelledOrders } = await releaseExpiredReservations()
+    const failedPayments = 0
 
     /* =========================
        AUDIT LOG

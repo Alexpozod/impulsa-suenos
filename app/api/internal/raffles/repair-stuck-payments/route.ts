@@ -4,9 +4,7 @@ from "next/server"
 import { createClient }
 from "@supabase/supabase-js"
 
-import { releaseOrderReservations }
-from "@/lib/raffles/tickets/releaseOrderReservations"
-
+import { recoverPayment } from "@/lib/raffles/payku/recoverPayment"
 export const runtime = "nodejs"
 
 const supabase =
@@ -51,123 +49,23 @@ export async function POST(
        FIND STUCK PAYMENTS
     ========================= */
 
-    const stuckDate =
-      new Date(
-        Date.now() -
-        15 * 60 * 1000
-      ).toISOString()
-
-    const {
-      data: stuckPayments
-    } =
-      await supabase
-        .schema("raffles")
-        .from("payments")
-        .select(`
-          id,
-          order_id,
-          raffle_id,
-          status,
-          created_at
-        `)
-        .eq(
-          "status",
-          "processing"
-        )
-        .lte(
-          "created_at",
-          stuckDate
-        )
-
-    const repaired: any[] = []
-
-    for (
-      const payment of
-      stuckPayments || []
-    ) {
-
-      /* =========================
-         MARK PAYMENT FAILED
-      ========================= */
-
-      await supabase
-        .schema("raffles")
-        .from("payments")
-        .update({
-
-          status:
-            "failed"
-
-        })
-        .eq(
-          "id",
-          payment.id
-        )
-
-      /* =========================
-         CANCEL ORDER
-      ========================= */
-
-      await supabase
-        .schema("raffles")
-        .from("orders")
-        .update({
-
-          status:
-            "cancelled"
-
-        })
-        .eq(
-          "id",
-          payment.order_id
-        )
-
-      /* =========================
-         RELEASE TICKETS
-      ========================= */
-
-      await releaseOrderReservations(
-        payment.order_id
-      )
-
-      repaired.push({
-
-        payment_id:
-          payment.id,
-
-        order_id:
-          payment.order_id
-
-      })
-
-    }
-
-    return NextResponse.json({
-
-      ok: true,
-
-      repaired_count:
-        repaired.length,
-
-      repaired
-
-    })
-
-  } catch (error) {
-
-    console.error(
-      "repair stuck payments error",
-      error
-    )
-
-    return NextResponse.json(
-      {
-        error:
-          "server_error"
-      },
-      {
-        status: 500
+    const { data, error } = await supabase.schema("raffles").from("payments")
+      .select("id,order_id").eq("provider","payku").is("processed_at",null)
+      .in("status",["processing","approved"])
+      .lt("updated_at", new Date(Date.now()-15*60_000).toISOString())
+      .order("updated_at").limit(10)
+    if (error) throw error
+    const repaired = []
+    const review = []
+    for (const payment of data || []) {
+      if (await recoverPayment(payment.id).catch(() => false)) {
+        repaired.push({payment_id: payment.id, order_id: payment.order_id})
+      } else {
+        review.push(payment.id)
       }
-    )
+    }
+    return NextResponse.json({ok:true, repaired_count:repaired.length, repaired, review})
+  } catch {
+    return NextResponse.json({error:"repair_failed"}, {status:500})
   }
 }

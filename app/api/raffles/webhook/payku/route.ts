@@ -21,16 +21,31 @@ export async function POST(req: Request) {
     if (!validKey(key)) throw new Error("invalid_stored_key")
     const { status, media } = await verifiedStatus(key, payment.order_id, Number(payment.amount_clp))
     if (status === "success") {
-      if (payment.metadata?.payku_rates && payment.status === "pending") {
-        const fee = confirmedFee(media, payment.metadata.payku_rates)
-        const { error: saveError } = await db.from("payments")
-          .update({ metadata: { ...payment.metadata, payku_media: media, payku_fee_percent: fee } })
-          .eq("id", payment.id).eq("status", "pending").is("metadata->>payku_fee_percent", null)
-        if (saveError) throw saveError
-      }
-      const result = await processPayment({ provider: "payku", providerToken: key, paymentId: key })
-      if (!result.success || (result.status === "ignored" && result.message !== "already_processed")) {
-        throw new Error("payment_processing_incomplete")
+      const owner = crypto.randomUUID()
+      const { data: claimed, error: claimError } = await db.rpc("claim_payku_processing", {
+        p_id: payment.id, p_owner: owner
+      })
+      if (claimError || !claimed) throw new Error("payment_processing_incomplete")
+      try {
+        const { data: current, error: readError } = await db.from("payments")
+          .select("processed_at").eq("id", payment.id).single()
+        if (readError || !current) throw new Error("payment_lookup_failed")
+        if (current.processed_at) return NextResponse.json({ ok: true })
+        if (payment.metadata?.payku_rates && payment.status === "pending") {
+          const fee = confirmedFee(media, payment.metadata.payku_rates)
+          const { error: saveError } = await db.from("payments")
+            .update({ metadata: { ...payment.metadata, payku_media: media, payku_fee_percent: fee } })
+            .eq("id", payment.id).eq("status", "pending").is("metadata->>payku_fee_percent", null)
+          if (saveError) throw saveError
+        }
+        const result = await processPayment({ provider: "payku", providerToken: key, paymentId: key })
+        if (!result.success || (result.status === "ignored" && result.message !== "already_processed")) {
+          throw new Error("payment_processing_incomplete")
+        }
+      } finally {
+        const { error: releaseError } = await db.from("payku_processing_leases")
+          .delete().eq("payment_id", payment.id).eq("owner", owner)
+        if (releaseError) console.error("payku_unlock_failed")
       }
     } else if (status === "rejected") {
       // A declined card can be retried in the same hosted session.

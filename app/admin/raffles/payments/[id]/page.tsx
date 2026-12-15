@@ -23,6 +23,33 @@ export default function PaymentDetailPage() {
   const [payment, setPayment] =
     useState<any>(null)
 
+  const [checking, setChecking] = useState(false)
+  const [notice, setNotice] = useState("")
+
+  async function reconcile() {
+    if (checking || !window.confirm("Si Payku confirma el pago, se completará la compra y podrán enviarse correos pendientes. ¿Continuar?")) return
+    setChecking(true)
+    setNotice("")
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const response = await fetch("/api/admin/raffles/reconcile-payment", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + session?.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({payment_id:payment.id})
+      })
+      if (response.ok && (await response.json()).processed) {
+        setNotice("Pago confirmado y compra procesada.")
+        await load()
+      } else {
+        setNotice("No se pudo confirmar la compra. Revisa el estado en Payku antes de solicitar otro pago.")
+      }
+    } catch {
+      setNotice("No se pudo consultar el estado. Actualiza la página antes de reintentar.")
+    } finally {
+      setChecking(false)
+    }
+  }
+
   useEffect(() => {
 
     load()
@@ -96,6 +123,15 @@ export default function PaymentDetailPage() {
   return (
 
     <div className="space-y-6">
+
+      {payment.provider === "payku" && !payment.processed_at &&
+        ["pending","processing","approved"].includes(payment.status) && (
+          <button type="button" className="rounded-lg border px-4 py-2 font-medium disabled:opacity-50"
+            disabled={checking} onClick={reconcile}>
+            {checking ? "Consultando…" : "Verificar y completar con Payku"}
+          </button>
+        )}
+      {notice && <p role="status">{notice}</p>}
 
       <div>
 

@@ -172,46 +172,8 @@ const coupon =
 
   return {
 
-    promotion: {
-
-      applied:
-        winningRule === "promotion"
-          ? promotion.applied
-          : false,
-
-      promotionId:
-        winningRule === "promotion"
-          ? promotion.promotionId
-          : undefined,
-
-      promotionCode:
-        winningRule === "promotion"
-          ? promotion.promotionCode
-          : undefined,
-
-      promotionName:
-        winningRule === "promotion"
-          ? promotion.promotionName
-          : undefined,
-
-      bonusQuantity:
-
-        (winningRule === "promotion"
-          ? promotion.bonusQuantity
-          : 0)
-
-        +
-
-        (affiliate?.found
-          ? commercial.bonusQuantity
-          : 0),
-
-      discount:
-        winningRule === "promotion"
-          ? promotion.discount
-          : 0
-
-    },
+    // calculateQuote compares discounts and bonuses independently.
+    promotion,
 
     affiliate:
 

@@ -58,7 +58,7 @@ export async function trackAnalytics(
       metadata: {
 
         affiliateCode:
-          context.order?.metadata?.tracking?.affiliateCode ?? null,
+          context.order?.metadata?.quote?.affiliate?.code ?? null,
 
         referralCode:
           context.order?.metadata?.tracking?.referralCode ?? null,
