@@ -8,7 +8,7 @@ export async function GET(req:Request){
  const rows=[]
  const since=new Date(Date.now()-30*86400000).toISOString()
  for(let start=0;;start+=500){
-  const result=await db.from("reminder_state").select("id,title,qty,total,activity,sent,state,amount,due,reopened").gte("consent_at",since).order("activity",{ascending:false}).order("id").range(start,start+499)
+  const result=await db.from("reminder_state").select("id,title,qty,total,activity,sent,state,amount,due,reopened").neq("consent_version","checkout-test-v1").gte("consent_at",since).order("activity",{ascending:false}).order("id").range(start,start+499)
   if(result.error)return new Response(null,{status:503})
   rows.push(...result.data)
   if(result.data.length<500)break

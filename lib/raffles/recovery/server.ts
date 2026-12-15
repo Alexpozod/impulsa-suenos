@@ -41,6 +41,7 @@ export async function dispatch(id:string){
     }else return false
    }
  }catch{}
- const saved=await db.from("reminder_carts").update(ok?{sent:c.sent+1,last_sent:new Date().toISOString(),retry_at:null,failures:0}:{failures:c.failures+1}).eq("id",id).eq("lease",lease)
+ const once=c.consent_version==="checkout-test-v1"
+ const saved=await db.from("reminder_carts").update(ok?{sent:c.sent+1,last_sent:new Date().toISOString(),retry_at:once?"infinity":null,failures:0}:{failures:once?3:c.failures+1}).eq("id",id).eq("lease",lease)
  return ok&&!saved.error
 }
