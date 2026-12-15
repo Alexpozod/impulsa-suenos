@@ -1,5 +1,6 @@
 "use client"
 
+import {checkoutAttribution} from "@/lib/raffles/analytics/attribution"
 import {
   useEffect, useRef,
   useState
@@ -548,8 +549,7 @@ try {
   student_debt_amount_clp:
     normalizedStudentDebtAmount,
 
-  source:
-"web",
+  ...(paykuPilot ? {source:"web"} : checkoutAttribution()),
 
 commercialCode
 

@@ -50,6 +50,13 @@ if (!auth.authorized) {
 
     const scope = new URL(req.url).searchParams.get("scope") || "sales"
     if (!["all","sales","tests"].includes(scope)) return NextResponse.json({error:"invalid_scope"},{status:400})
+    const days=new URL(req.url).searchParams.get("days")
+    if(days!==null){
+      if(!["0","1","7","30"].includes(days))return NextResponse.json({error:"invalid_days"},{status:400})
+      const {data:rows,error}=await supabase.schema("raffles").rpc("performance_v1",{p_scope:scope,p_days:Number(days)})
+      if(error||!Array.isArray(rows))throw Error("performance_unavailable")
+      return NextResponse.json({rows},{headers:{"Cache-Control":"private, no-store"}})
+    }
     const {data,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_scope:scope})
     if (error || !data) throw error || new Error("admin_metrics_unavailable")
     return NextResponse.json({...data,scope},{headers:{"Cache-Control":"private, no-store"}})

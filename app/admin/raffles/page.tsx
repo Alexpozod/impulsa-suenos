@@ -394,7 +394,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Conversión
+        Aprobación de pagos
       </div>
 
       <div className="text-2xl font-bold mt-2">
@@ -427,7 +427,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Vistas atribuidas
+        Vistas de fichas
       </div>
 
       <div className="text-2xl font-bold mt-2">
@@ -466,7 +466,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Ingreso por Visita
+        Cobrado total / vistas de fichas
       </div>
 
       <div className="text-2xl font-bold mt-2">

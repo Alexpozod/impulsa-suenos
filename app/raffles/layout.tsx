@@ -11,11 +11,8 @@ from "@/app/components/raffles/public/RafflesNavbar"
 import RafflesFooter
 from "@/app/components/raffles/public/RafflesFooter"
 
-import AffiliateTracker
-from "@/app/components/raffles/public/AffiliateTracker"
-
-import ReferralTracker
-from "@/app/components/raffles/public/ReferralTracker"
+import { Suspense } from "react"
+import RaffleMeasurement from "@/app/components/raffles/public/RaffleMeasurement"
 
 const supabase = createClient(
 
@@ -54,6 +51,7 @@ export default async function RafflesLayout({
 
       <main className={`raffles-brand bg-[#FAF9F5] text-[#002314] ${rafflesFontVariables} min-h-screen`}>
 
+        <Suspense fallback={null}><RaffleMeasurement /></Suspense>
         {children}
 
       </main>
@@ -62,27 +60,11 @@ export default async function RafflesLayout({
 
   }
 
-  if (settings?.site_mode === "landing") {
-
-  return (
-
-    <main className={`raffles-brand bg-[#FAF9F5] text-[#002314] ${rafflesFontVariables} min-h-screen`}>
-
-      {children}
-
-    </main>
-
-  )
-
-}
-
 return (
 
   <div className={`raffles-brand bg-[#FAF9F5] text-[#002314] ${rafflesFontVariables}`}>
 
-    <AffiliateTracker />
-
-    <ReferralTracker />
+    <Suspense fallback={null}><RaffleMeasurement /></Suspense>
 
     <RafflesNavbar />
 

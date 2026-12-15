@@ -1,4 +1,5 @@
 "use client"
+import Performance from "@/app/components/raffles/admin/Performance"
 import ReportScope from "@/app/components/raffles/admin/ReportScope"
 
 import {
@@ -246,6 +247,8 @@ Resultados
 
 </div>
 
+      <Performance key={data.scope} scope={data.scope}/>
+      <h2 className="text-xl font-bold">Resumen histórico del grupo seleccionado</h2>
       {/* METRICS */}
 
       <div
@@ -276,14 +279,14 @@ Resultados
         />
 
         <Card
-          title="Conversión"
+          title="Aprobación de pagos"
           value={`${Number(
             data?.conversionRate || 0
           ).toFixed(2)}%`}
         />
 
             <Card
-            title="Vistas atribuidas"
+            title="Vistas de fichas"
             value={
                 Number(
                 data?.visits || 0
@@ -299,7 +302,7 @@ Resultados
             />
 
             <Card
-            title="Ingreso por vista"
+            title="Cobrado total / vistas de fichas"
             value={data.revenuePerVisit == null ? "Sin datos" : `$${Number(
                 data?.revenuePerVisit || 0
             ).toFixed(0)}`}

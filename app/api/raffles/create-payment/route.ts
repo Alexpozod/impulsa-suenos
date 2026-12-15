@@ -105,6 +105,7 @@ const schema = z.object({
   utm_term:
     z.string().optional(),
 
+  visitId: z.string().uuid().optional().catch(undefined),
   expectedTotal: z.number().int().nonnegative().optional(),
   expectedTickets: z.number().int().positive().optional(),
   commercialCode: z.string().trim().toUpperCase().optional()
@@ -417,6 +418,7 @@ const totalCLP =
     ),
 
   tracking: {
+    visitId: parsed.data.visitId ?? null,
 
     commercialCode:
       commercialCode ?? null,
@@ -706,52 +708,6 @@ if (paymentError || !payment) {
       }
 
     })
-
-if (commercialCode) {
-
-  await trackEvent({
-
-    event_type:
-      "commercial_conversion",
-
-    raffle_id,
-
-    order_id:
-      order.id,
-
-    payment_id:
-      payment?.id,
-
-    user_email:
-      buyer_email,
-
-    source,
-
-    referrer,
-
-    ip:
-      ip_address,
-
-    user_agent,
-
-    metadata: {
-
-      commercialCode,
-
-      requestedQuantity:
-        quote.requestedQuantity,
-
-      finalQuantity:
-        quote.finalQuantity,
-
-      total:
-        quote.total
-
-    }
-
-  })
-
-}
 
     return NextResponse.json({
 

@@ -7,8 +7,7 @@ import {
 } from "react"
 
 import {
-  useParams,
-  useSearchParams
+  useParams
 } from "next/navigation"
 
 import Link from "next/link"
@@ -76,8 +75,7 @@ export default function RafflePage() {
 
   const params = useParams()
 
-  const searchParams =
-  useSearchParams()
+
 
   const [data, setData] =
     useState<ApiResponse | null>(null)
@@ -99,46 +97,6 @@ const [packQuotes, setPackQuotes] =
   loadRaffle()
 
 }, [])
-
-useEffect(() => {
-
-  const commercial =
-
-  searchParams.get("code")
-
-  ??
-
-  searchParams.get("coupon")
-
-  ??
-
-  searchParams.get("aff")
-
-  ??
-
-  searchParams.get("ref")
-
-if (commercial) {
-
-  const normalized =
-
-    commercial
-      .trim()
-      .toUpperCase()
-
-  sessionStorage.setItem(
-    "raffle_commercial",
-    normalized
-  )
-
-  localStorage.setItem(
-    "raffle_commercial",
-    normalized
-  )
-
-}
-
-}, [searchParams])
 
   async function loadRaffle() {
 
@@ -240,22 +198,6 @@ async function loadPackQuotes() {
           body: JSON.stringify({
 
             raffle_id: raffle.id,
-
-            commercialCode:
-
-              searchParams.get("code")
-
-              ??
-
-              searchParams.get("aff")
-
-              ??
-
-              searchParams.get("ref")
-
-              ??
-
-              undefined
 
           })
 
@@ -1081,15 +1023,7 @@ $
 raffle.status === "active" ? (
 
 <Link
-  href={`/raffles/${raffle.slug}/checkout?qty=${selectedQty}${
-    searchParams.get("ref")
-      ? `&ref=${encodeURIComponent(searchParams.get("ref")!)}`
-      : searchParams.get("aff")
-      ? `&aff=${encodeURIComponent(searchParams.get("aff")!)}`
-      : searchParams.get("code")
-      ? `&code=${encodeURIComponent(searchParams.get("code")!)}`
-      : ""
-  }`}
+  href={`/raffles/${raffle.slug}/checkout?qty=${selectedQty}`}
   className="
     w-full
     block

@@ -1,123 +1,33 @@
-import { NextResponse }
-from "next/server"
+import {NextResponse} from "next/server"
+import {createClient} from "@supabase/supabase-js"
+import {createHash} from "node:crypto"
+import {z} from "zod"
+import {cleanTag,tagKeys} from "@/lib/raffles/analytics/attribution"
+import {checkRateLimit} from "@/lib/raffles/security/checkRateLimit"
 
-import { trackEvent }
-from "@/lib/raffles/analytics/trackEvent"
-
-import { createClient }
-from "@supabase/supabase-js"
-
-export const runtime = "nodejs"
-
-const supabase =
-  createClient(
-
-    process.env
-      .NEXT_PUBLIC_SUPABASE_URL!,
-
-    process.env
-      .SUPABASE_SERVICE_ROLE_KEY!
-
-  )
-
-export async function POST(
-  req: Request
-) {
-
+const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!).schema("raffles")
+const view=z.object({
+  event_type:z.enum(["page_view","checkout_view"]),
+  visitId:z.string().uuid(),
+  raffle_slug:z.string().min(1).max(180)
+})
+export async function POST(req:Request){
   try {
-
-    const body =
-      await req.json()
-
-    let raffle_id =
-      body.raffle_id || null
-
-    /* =========================
-       RESOLVE SLUG
-    ========================= */
-
-    if (
-      !raffle_id &&
-      body.raffle_slug
-    ) {
-
-      const {
-        data: raffle
-      } =
-        await supabase
-          .schema("raffles")
-          .from("raffles")
-          .select("id")
-          .eq(
-            "slug",
-            body.raffle_slug
-          )
-          .maybeSingle()
-
-      raffle_id =
-        raffle?.id || null
-
-    }
-
-    const forwardedFor =
-      req.headers.get(
-        "x-forwarded-for"
-      )
-
-    const ip =
-      forwardedFor
-        ?.split(",")[0]
-        ?.trim() || null
-
-    const userAgent =
-      req.headers.get(
-        "user-agent"
-      ) || null
-
-    await trackEvent({
-
-      event_type:
-        body.event_type,
-
-      raffle_id,
-
-      source:
-        body.source || null,
-
-      referrer:
-        body.referrer || null,
-
-      ip: ip || undefined,
-
-      user_agent:
-  userAgent || undefined,
-
-      metadata:
-        body.metadata || {}
-
+    const body=await req.json().catch(()=>null)
+    const input=view.safeParse(body)
+    if(!input.success)return NextResponse.json({ok:false},{status:400})
+    const {event_type,visitId,raffle_slug}=input.data
+    const ip=(req.headers.get("x-vercel-forwarded-for")||req.headers.get("x-forwarded-for")||"unknown").split(",")[0]
+    const limit=await checkRateLimit({route:"/api/raffles/track-event",key:createHash("sha256").update("visit:"+ip).digest("hex"),limit:120,windowMinutes:1})
+    if(!limit.allowed)return NextResponse.json({ok:false},{status:429})
+    const {data:raffle,error}=await db.from("raffles").select("id").eq("slug",raffle_slug).in("status",["active","paused","ended","completed"]).maybeSingle()
+    if(error)throw error
+    if(!raffle)return NextResponse.json({ok:false},{status:404})
+    const tags=Object.fromEntries(tagKeys.map(k=>[k,cleanTag(body[k])]))
+    const saved=await db.from("analytics_events").insert({
+      event_type,raffle_id:raffle.id,source:cleanTag(body.source)||"web",metadata:{visitId,...tags}
     })
-
-    return NextResponse.json({
-
-      ok: true
-
-    })
-
-  } catch (error) {
-
-    console.error(
-      "raffles track event error",
-      error
-    )
-
-    return NextResponse.json(
-      {
-        error:
-          "server_error"
-      },
-      {
-        status: 500
-      }
-    )
-  }
+    if(saved.error&&saved.error.code!=="23505")throw saved.error
+    return NextResponse.json({ok:true})
+  }catch{return NextResponse.json({ok:false},{status:503})}
 }
