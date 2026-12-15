@@ -106,6 +106,7 @@ const res =
   Cobros, conversión y origen de las ventas
 </p>
 <ReportScope report={data} change={load} />
+  <a href="/admin/raffles/recovery" className="inline-block my-3 font-bold underline">Recorrido y carritos</a>
 
       </div>
 

@@ -53,7 +53,7 @@ export default function RafflesGrid() {
 
   return (
 
-    <section className="py-20">
+    <section data-journey="Sorteos" className="py-20">
 
       <div className="max-w-7xl mx-auto px-6">
 
@@ -72,7 +72,7 @@ if (!raffles.length) {
 
   return (
 
-    <section className="py-20">
+    <section data-journey="Sorteos" className="py-20">
 
       <div className="max-w-7xl mx-auto px-6 text-center">
 
@@ -93,7 +93,7 @@ if (!raffles.length) {
 
   return (
 
-    <section
+    <section data-journey="Sorteos"
   id="sorteos-activos"
   className="py-20"
 >

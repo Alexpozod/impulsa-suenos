@@ -1,6 +1,6 @@
 const KEY = "raffles.visit.v2"
 const visitorKey="raffles.browser.v1"
-export const consentKey = "raffles.analytics.v1"
+export const consentKey = "raffles.analytics.v2"
 export const tagKeys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"] as const
 type Tags = Partial<Record<typeof tagKeys[number],string>>
 type Visit = Tags & {source:string,visitId:string,seen:number}

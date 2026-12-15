@@ -2,7 +2,7 @@ export default function HowItWorks() {
 
   return (
 
-    <section className="py-16 bg-[#FAF9F5]">
+    <section data-journey="Cómo funciona" className="py-16 bg-[#FAF9F5]">
 
       <div className="max-w-7xl mx-auto px-6">
 

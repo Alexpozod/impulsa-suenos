@@ -386,7 +386,7 @@ useEffect(() => {
 
         ) : (
 
-          <img
+          <img data-journey="Galería"
   src={
     mediaItems[
       activeMedia
@@ -713,7 +713,7 @@ text-white
 
 </div>
 
-              <h1
+              <h1 data-journey="Detalle"
                 className="
                   text-3xl
                   md:text-[44px]
@@ -789,7 +789,7 @@ text-white
   "
 >
 
-  <h3
+  <h3 data-journey="Selección"
   className="
     text-2xl
     font-black
@@ -884,8 +884,7 @@ return (
 <button
 key={value}
 type="button"
-onClick={() =>
-  setSelectedQty(value)
+onClick={() => {window.dispatchEvent(new Event("is-pack"));setSelectedQty(value)}
 }
 className={`
 rounded-xl
@@ -1022,7 +1021,7 @@ $
 {
 raffle.status === "active" ? (
 
-<Link
+<Link onClick={()=>window.dispatchEvent(new Event("is-pack"))}
   href={`/raffles/${raffle.slug}/checkout?qty=${selectedQty}`}
   className="
     w-full

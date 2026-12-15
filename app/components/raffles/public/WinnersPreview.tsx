@@ -4,7 +4,7 @@ export default function WinnersPreview() {
 
   return (
 
-    <section className="py-16">
+    <section data-journey="Ganadores" className="py-16">
 
       <div className="max-w-7xl mx-auto px-6">
 

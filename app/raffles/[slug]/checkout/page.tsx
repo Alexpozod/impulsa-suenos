@@ -1,5 +1,6 @@
 "use client"
 
+import CartReminder from "@/app/components/raffles/public/CartReminder"
 import {checkoutAttribution} from "@/lib/raffles/analytics/attribution"
 import {
   useEffect, useRef,
@@ -249,6 +250,13 @@ async function loadPackQuotes() {
   useEffect(() => {
 
       loadRaffle()
+      try{
+        const saved=JSON.parse(sessionStorage.getItem("is.resume")||"null")
+        if(saved && saved.path===location.pathname && saved.until>Date.now()){
+          setCommercialCode(saved.code)
+          sessionStorage.removeItem("is.resume")
+        }
+      }catch{}
 
 const qty =
 Number(
@@ -423,6 +431,8 @@ useEffect(() => {
 
   }
 
+const formReady=Boolean(buyerName.trim() && buyerEmail.trim() && buyerPhone.trim() && buyerRut.trim() && acceptTerms)
+useEffect(()=>{if(formReady)window.dispatchEvent(new Event("is-form"))},[formReady])
 async function buyTickets() {
 
   if (processing || loadingQuote || !quote || quote.requestedQuantity !== quantity) return
@@ -585,6 +595,7 @@ commercialCode
   if (json?.order_id) localStorage.setItem("last_raffle_order_id", json.order_id)
 
 if (res.ok && json.redirect_url) {
+  window.dispatchEvent(new Event("is-pay"))
   window.location.assign(json.redirect_url)
   return
 }
@@ -690,7 +701,7 @@ if (!res.ok) {
             Checkout Seguro
           </p>
 
-          <h1 className="text-3xl lg:text-4xl font-black mb-4">
+          <h1 data-journey="Cantidad" className="text-3xl lg:text-4xl font-black mb-4">
             {raffle.prize_title}
           </h1>
 
@@ -781,8 +792,7 @@ if (!res.ok) {
                   <button
                     key={value}
                     type="button"
-                    onClick={() =>
-                      setQuantity(value)
+                    onClick={() => {window.dispatchEvent(new Event("is-pack"));setQuantity(value)}
                     }
                    className={`
                       py-3
@@ -966,7 +976,7 @@ if (!res.ok) {
             "
           >
 
-            <h3 className="text-lg font-bold">
+            <h3 data-journey="Datos" className="text-lg font-bold">
               Datos del Participante
             </h3>
 
@@ -1183,7 +1193,7 @@ py-3
 "
 >
 
-<div className="text-xs text-[#002314] mb-2">
+<div data-journey="Cupón" className="text-xs text-[#002314] mb-2">
 Código promocional (opcional)
 </div>
 
@@ -1234,7 +1244,7 @@ text-left
 "
 >
 
-<div className="text-[#002314] text-sm">
+<div data-journey="Resumen" className="text-[#002314] text-sm">
 Resumen de compra
 </div>
 
@@ -1440,7 +1450,8 @@ quantity
 
   </label>
 
-  <label
+  {!paykuPilot && raffle?.id && <CartReminder raffle={raffle.id} email={buyerEmail.trim().toLowerCase()} qty={quantity} code={commercialCode}/>}
+    <label data-journey="Pago"
     className="
       flex
       gap-3

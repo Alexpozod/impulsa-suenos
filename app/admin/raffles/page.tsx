@@ -318,6 +318,7 @@ dashboardData && (
   </div>
 
   <ReportScope report={dashboardData} change={loadDashboard} />
+  <a href="/admin/raffles/recovery" className="inline-block my-3 font-bold underline">Recorrido y carritos</a>
   {!dashboardData.error && <>
   <div
     className="
