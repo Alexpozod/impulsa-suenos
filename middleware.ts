@@ -1,3 +1,4 @@
+import { taggedDestination } from "./lib/raffles/analytics/redirectTags"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
@@ -30,7 +31,7 @@ if (
 
   return NextResponse.redirect(
     new URL(
-      "/raffles",
+      taggedDestination("/raffles",key=>url.searchParams.get(key)),
       req.url
     )
   )

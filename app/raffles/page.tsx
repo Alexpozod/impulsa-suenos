@@ -1,3 +1,4 @@
+import { taggedDestination } from "@/lib/raffles/analytics/redirectTags"
 import { redirect }
 from "next/navigation"
 
@@ -88,7 +89,7 @@ async function getFeaturedRaffle() {
   }
 }
 
-export default async function RafflesHomePage() {
+export default async function RafflesHomePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
 
   const supabase = createClient(
 
@@ -124,7 +125,11 @@ export default async function RafflesHomePage() {
 
   ) {
 
-    redirect("/raffles/landing")
+    const query=await searchParams
+    redirect(taggedDestination("/raffles/landing",key=>{
+      const value=query[key]
+      return Array.isArray(value)?value[0]:value
+    }))
 
   }
 

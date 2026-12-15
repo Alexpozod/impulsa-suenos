@@ -40,3 +40,12 @@ test("visitor key respects consent, expiry and revocation",()=>{
   assert.equal(visitorId(),undefined)
   assert.equal(data.has("raffles.browser.v1"),false)
 })
+import {taggedDestination} from "../../lib/raffles/analytics/redirectTags.ts"
+test("Sorteos redirects retain campaign and paid signal without forwarding click id or private fields",()=>{
+ const a=new URLSearchParams("utm_campaign=Invierno+Chile&gclid=private&email=a&aff=B&pilot=payku")
+ const first=taggedDestination("/raffles",k=>a.get(k))
+ assert.equal(first,"/raffles?utm_campaign=Invierno+Chile&gclid=present")
+ const landing=taggedDestination("/raffles/landing",k=>new URL(first,base).searchParams.get(k))
+ assert.equal(visitFor(new URL(landing,base).href,null,10,()=>"a").source,"Google Ads")
+ assert.equal(taggedDestination("/raffles",()=>null),"/raffles")
+})
