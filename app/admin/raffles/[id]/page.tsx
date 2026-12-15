@@ -77,7 +77,7 @@ export default function AdminRaffleDetailPage() {
       const json =
         await res.json()
 
-      setData(json)
+      setData(res.ok && json.metrics ? json : null)
 
     } catch (error) {
 
@@ -123,6 +123,7 @@ export default function AdminRaffleDetailPage() {
     )
   }
 
+  if (!data) return <p role="alert">No se pudo cargar el detalle del sorteo.</p>
   return (
 
     <div className="space-y-6">

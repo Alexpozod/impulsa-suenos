@@ -1,3 +1,4 @@
+import { readExport } from "@/lib/raffles/admin/readExport"
 import crypto from "crypto"
 
 import { NextResponse }
@@ -170,7 +171,7 @@ await requireRaffleAdmin({
     ========================================= */
 
     const { data: tickets, error } =
-      await supabase
+      await readExport((start,end)=>supabase
         .schema("raffles")
         .from("ticket_inventory")
         .select(`
@@ -192,7 +193,7 @@ await requireRaffleAdmin({
           {
             ascending: true
           }
-        )
+        ).order("id").range(start,end))
 
     if (error) {
 
@@ -220,7 +221,7 @@ await requireRaffleAdmin({
       data: participantOrdersData,
       error: participantOrdersError
     } =
-      await supabase
+      await readExport((start,end)=>supabase
         .schema("raffles")
         .from("orders")
         .select(`
@@ -230,8 +231,7 @@ await requireRaffleAdmin({
           buyer_phone,
           student_debt_amount_clp
         `)
-        .eq("raffle_id", raffle_id)
-        .limit(5000)
+        .eq("raffle_id", raffle_id).order("id").range(start,end))
 
     if (participantOrdersError) {
 

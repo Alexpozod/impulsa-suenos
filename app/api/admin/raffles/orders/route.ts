@@ -251,6 +251,7 @@ export async function GET(
             "status",
             "paid"
           )
+          .order("id")
           .range(
             revenueOffset,
             revenueOffset +
@@ -307,14 +308,12 @@ export async function GET(
         )
 
       if (
-        rows.length <
-        revenueBatchSize
+        rows.length === 0
       ) {
         break
       }
 
-      revenueOffset +=
-        revenueBatchSize
+      revenueOffset += rows.length
     }
 
     /* =========================
