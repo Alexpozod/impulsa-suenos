@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {registerHooks} from "node:module"
-registerHooks({resolve(name,ctx,next){return next(name==="../emails/brand"?name+".ts":name,ctx)}})
+registerHooks({resolve(name,ctx,next){return next((name==="../emails/brand"||name==="./offer")?name+".ts":name,ctx)}})
 const {deliver,verify,sign}=await import("../../lib/raffles/recovery/mail.ts")
-const cart={id:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",email:"test@example.invalid",sent:0}
+const cart={id:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",email:"test@example.invalid",sent:0,title:"Más allá del CAE",qty:3,packTotal:13000,bonus:0,raffle_id:"19fa3c1f-0ca9-490a-9fcd-506009c88fec"}
 test("signed link cannot be modified or reused with a different secret",()=>{
  const t=sign(cart.id,"test")
  assert.equal(verify(t,"test"),cart.id)
@@ -48,6 +48,39 @@ test("reminder CTA has valid signature and cancel link with same selection",asyn
   assert.equal(verify(token,"test"),cart.id)
   assert.ok(body.html.includes("retomar#baja/"+token))
   assert.ok(body.html.includes("logo-impulsa-email.png"))
+  return {error:null}
+ })
+})
+import {bestPrice,eligible,packName,offerPrice,cae} from "../../lib/raffles/recovery/offer.ts"
+test("return offer on published pack price, no stacked discounts, manual affiliate retained",()=>{
+ for(const [n,total,discounted,label] of [[1,5000,4500,"Básico"],[3,13000,11700,"Popular"],[5,20000,18000,"Recomendado"]]){
+  assert.equal(packName(n),label)
+  assert.equal(offerPrice(cae,total),discounted)
+  const q={raffleId:cae,requestedQuantity:n,subtotal:5000*n,total,affiliate:{code:"SOCIO"},finalQuantity:n+1}
+  const r=bestPrice(q,q)
+  assert.equal(r.total,discounted)
+  assert.equal(r.discount,5000*n-discounted)
+  assert.equal(r.affiliate.code,"SOCIO")
+  assert.equal(r.finalQuantity,n+1)
+  assert.equal(bestPrice({...q,total:q.subtotal*0.7},q).total,q.subtotal*0.7)
+ }
+})
+test("only sent, reopened carts for the exact pack and raffle qualify",()=>{
+ const c={...cart,state:"Activo",sent:1,reopened:"today"}
+ assert.equal(eligible(c,cae,3),true)
+ assert.equal(eligible(c,cae,5),false)
+ assert.equal(eligible(c,"other",3),false)
+ for(const invalid of [{sent:0},{reopened:null},{state:"Baja"},{state:"Revisar pago"},{state:"Recuperado"},{state:"Cerrado"}])assert.equal(eligible({...c,...invalid},cae,3),false)
+})
+test("email shows selected middle pack, other raffles get no offer",async()=>{
+ for(const raffle_id of [cae,"other"])await deliver({...cart,raffle_id,code:"IMPULSA30"},"test",async body=>{
+  for(const part of [body.html,body.text]){
+   assert.match(part,/Pack Popular · 3 participaciones/)
+   assert.ok(part.includes("$13.000"))
+   assert.equal(part.includes("10 %"),raffle_id===cae)
+   assert.equal(part.includes("$11.700"),raffle_id===cae)
+   assert.doesNotMatch(part,/IMPULSA30|30 %/)
+  }
   return {error:null}
  })
 })

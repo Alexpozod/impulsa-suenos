@@ -61,6 +61,8 @@ useSearchParams()
     const [buyerRut, setBuyerRut] =
 useState("")
 
+const [resume,setResume]=useState("")
+const recoveryHeaders:Record<string,string>=resume&&!paykuPilot?{"x-raffles-recovery":resume}:{}
 const [commercialCode, setCommercialCode] =
 useState("")
 
@@ -101,7 +103,7 @@ loadPackQuotes()
 
   quantity,
 
-  commercialCode
+  commercialCode,resume
 
 ])
 
@@ -129,7 +131,7 @@ async function loadQuote() {
       method: "POST",
 
       headers: {
-
+        ...recoveryHeaders,
         "Content-Type":
           "application/json"
 
@@ -200,7 +202,7 @@ async function loadPackQuotes() {
           method:"POST",
 
           headers:{
-
+            ...recoveryHeaders,
             "Content-Type":"application/json"
 
           },
@@ -253,7 +255,7 @@ async function loadPackQuotes() {
       try{
         const saved=JSON.parse(sessionStorage.getItem("is.resume")||"null")
         if(saved && saved.path===location.pathname && saved.until>Date.now()){
-          setCommercialCode(saved.code)
+          if(saved.token)setResume(saved.token)
           sessionStorage.removeItem("is.resume")
         }
       }catch{}
@@ -520,7 +522,7 @@ try {
 
   setProcessing(true)
   
-  const headers = new Headers({ "Content-Type": "application/json" })
+  const headers = new Headers({ ...recoveryHeaders,"Content-Type": "application/json" })
   if (paykuPilot) {
     const { supabase } = await import("@/src/lib/supabase")
     const { data: { session } } = await supabase.auth.getSession()
@@ -570,6 +572,10 @@ commercialCode
   const json =
   await res.json()
 
+  if (json?.error==="recovery_email"){
+    alert("Para usar el descuento de recuperación, ingresa el correo que recibió el recordatorio.")
+    return
+  }
   if (json?.error === "coupon_unavailable" || json?.error === "quote_changed") {
     alert("El código no está disponible para esta compra o el total cambió. Revisa el resumen antes de continuar.")
     await loadQuote()
@@ -1348,6 +1354,11 @@ p-3
 )
 }
 
+{quote?.metadata?.recoverySavings>0 && <div className="mt-3 rounded-xl bg-[#EDE8FD] p-3 text-sm text-[#002314]">
+ <b>10 % por retomar tu pack · −${Number(quote.metadata.recoverySavings).toLocaleString("es-CL")}</b>
+ <p>Incluido en el descuento total. Usa el correo que recibió el recordatorio.</p>
+ <button type="button" className="underline" onClick={()=>setResume("")}>Continuar sin este beneficio</button>
+</div>}
 {
 quote?.discount > 0 && (
 
@@ -1450,7 +1461,7 @@ quantity
 
   </label>
 
-  {!paykuPilot && raffle?.id && <CartReminder raffle={raffle.id} email={buyerEmail.trim().toLowerCase()} qty={quantity} code={commercialCode}/>}
+  {!paykuPilot && raffle?.id && <CartReminder raffle={raffle.id} email={buyerEmail.trim().toLowerCase()} qty={quantity}/>}
     <label data-journey="Pago"
     className="
       flex

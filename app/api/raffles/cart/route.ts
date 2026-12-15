@@ -3,7 +3,7 @@ import {db,hash,allowed,quoteCart,secret} from "@/lib/raffles/recovery/server"
 import {verify} from "@/lib/raffles/recovery/mail"
 const uuid=z.string().uuid()
 const input=z.union([
- z.object({action:z.literal("save"),consent:z.literal(true),key:uuid,email:z.string().trim().toLowerCase().email().max(254),raffle:uuid,qty:z.union([z.literal(1),z.literal(3),z.literal(5)]),code:z.string().max(80)}),
+ z.object({action:z.literal("save"),consent:z.literal(true),key:uuid,email:z.string().trim().toLowerCase().email().max(254),raffle:uuid,qty:z.union([z.literal(1),z.literal(3),z.literal(5)]),revision:z.number().int().positive().max(1000000).optional()}),
  z.object({action:z.literal("cancel"),key:uuid}),
  z.object({action:z.enum(["resume","stop"]),token:z.string().max(120)})
 ])
@@ -20,9 +20,9 @@ export async function POST(req:Request){
   return error?fail(503):Response.json({ok:true})
  }
  if(x.action==="save"){
-  const quote=await quoteCart(x.raffle,x.qty,x.code)
+  const quote=await quoteCart(x.raffle,x.qty,"")
   if(!quote)return fail(422)
-  const {error}=await db.rpc("save_reminder",{k:hash(x.key),r:x.raffle,e:x.email,q:x.qty,c:x.code,a:quote.total})
+  const {error}=await db.rpc("save_reminder_pack",{k:hash(x.key),r:x.raffle,e:x.email,q:x.qty,a:quote.total,rev:x.revision??0})
   return error?fail(503):Response.json({ok:true})
  }
  const id=verify(x.token,secret)
@@ -34,9 +34,9 @@ export async function POST(req:Request){
    return error?fail(503):Response.json({ok:true})
  }
  if(!["Abandonado","Activo","Secuencia completa","Error"].includes(c.state)||!c.sent)return fail(409)
- const q=await quoteCart(c.raffle_id,c.qty,c.code)
- if(!q||q.total!==c.total)return fail(409)
+ const q=await quoteCart(c.raffle_id,c.qty,"")
+ if(!q)return fail(409)
  const {error}=await db.from("reminder_carts").update({activity:now,reopened:c.reopened||now}).eq("id",id).is("stopped",null)
- return error?fail(503):Response.json({slug:c.slug,qty:c.qty,code:c.code})
+ return error?fail(503):Response.json({slug:c.slug,qty:c.qty})
  }catch{return fail(422)}
 }

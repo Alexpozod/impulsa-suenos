@@ -13,7 +13,7 @@ export default function Resume(){
    if(mode==="stop"){setMsg("Cancelamos los recordatorios de compra para tu correo.");return}
    const c=await r.json()
    const path="/raffles/"+encodeURIComponent(c.slug)+"/checkout"
-   sessionStorage.setItem("is.resume",JSON.stringify({path,code:c.code,until:Date.now()+120000}))
+   sessionStorage.setItem("is.resume",JSON.stringify({path,token,until:Date.now()+120000}))
    location.replace(path+"?qty="+c.qty)
   }catch{setMsg(mode==="stop"?"No pudimos confirmar la baja. Vuelve a abrir el enlace.":"No pudimos retomar la selección. Si ya pagaste, revisa tus participaciones antes de volver a comprar.")}
  }

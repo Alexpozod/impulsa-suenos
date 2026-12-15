@@ -1,3 +1,4 @@
+import {recoveryPrice} from "@/lib/raffles/recovery/pricing"
 import { createHash } from "node:crypto"
 import { NextResponse }
 from "next/server"
@@ -336,7 +337,7 @@ if (
 QUOTE ENGINE
 ========================================= */
 
-const quote =
+const baseQuote =
 await processQuote({
 
     raffleId:
@@ -373,6 +374,8 @@ await processQuote({
 
 })
 
+const {quote,cartId,mismatch}=pilot?{quote:baseQuote,cartId:null,mismatch:false}:await recoveryPrice(req,baseQuote,buyer_email)
+if(mismatch)return NextResponse.json({error:"recovery_email"},{status:409})
 const totalCLP =
   quote.total
 
@@ -412,6 +415,7 @@ const totalCLP =
 
           metadata: {
 
+  ...(cartId?{recoveryCart:cartId}:{}),
   quote:
     createQuoteSnapshot(
       quote
@@ -495,6 +499,7 @@ commercialRuleSource:
         .select()
         .single()
 
+    if (orderError?.message === "recovery_unavailable") return NextResponse.json({error:"quote_changed"},{status:409})
     if (orderError?.message === "coupon_unavailable") {
     return NextResponse.json({ error: "coupon_unavailable" }, { status: 409 })
   }

@@ -1,3 +1,4 @@
+import {recoveryPrice} from "@/lib/raffles/recovery/pricing"
 import { NextResponse } from "next/server"
 
 import { processQuote }
@@ -19,7 +20,7 @@ export async function POST(
         (body.commercialCode != null && typeof body.commercialCode !== "string")) {
       return NextResponse.json({ error: "invalid_quote" }, { status: 400 })
     }
-    const quote =
+    const initial =
       await processQuote({
 
         raffleId:
@@ -64,6 +65,7 @@ export async function POST(
 
       })
 
+    const {quote}=await recoveryPrice(req,initial)
     return NextResponse.json({
       ...quote,
       affiliate: quote.affiliate ? { code: quote.affiliate.code } : null

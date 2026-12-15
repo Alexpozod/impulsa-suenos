@@ -1,3 +1,4 @@
+import {recoveryPrice} from "@/lib/raffles/recovery/pricing"
 import { NextResponse } from "next/server"
 
 import { calculateQuote }
@@ -43,7 +44,7 @@ export async function POST(
 
               commercialCode
 
-            })
+            }).then(async q=>(await recoveryPrice(req,q)).quote)
 
         )
 

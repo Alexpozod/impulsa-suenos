@@ -14,7 +14,7 @@ export async function allowed(req:Request,route:string,limit:number){
 }
 export async function quoteCart(raffleId:string,quantity:number,code:string){
  const q=await processQuote({raffleId,quantity,tracking:{commercialCode:code}})
- if(!q.total||q.requestedQuantity!==quantity||code&&!(q.coupon||q.affiliate||q.promotion||q.referral))return null
+ if(!q.total||q.requestedQuantity!==quantity||code&&!(q.coupon||q.affiliate||q.referral))return null
  const {data,error}=await db.from("raffles").select("unlimited_tickets,start_date,end_date").eq("status","active").eq("id",raffleId).maybeSingle()
  if(error||!data||Date.parse(data.start_date)>Date.now()||Date.parse(data.end_date)<=Date.now())return null
  if(!data.unlimited_tickets){
@@ -32,12 +32,12 @@ export async function dispatch(id:string){
  if(!lock.data)return false
  let ok=false
  try{
-   const q=await quoteCart(c.raffle_id,c.qty,c.code)
-   if(q&&q.total===c.total){
+   const q=await quoteCart(c.raffle_id,c.qty,"")
+   if(q){
     const current=await db.from("reminder_state").select("id").eq("id",id).eq("lease",lease).eq("state","Abandonado").eq("activity",c.activity).maybeSingle()
     if(current.data){
       const client=new Resend(process.env.RESEND_API_KEY)
-      ok=await deliver(c,secret,(body,opts)=>client.emails.send(body,opts))
+      ok=await deliver({...c,packTotal:q.total,bonus:q.bonusQuantity},secret,(body,opts)=>client.emails.send(body,opts))
     }else return false
    }
  }catch{}
