@@ -72,10 +72,12 @@ export default function RafflesCookiesPage() {
             </h2>
 
             <p className="text-[#002314] leading-relaxed">
-              Podemos utilizar herramientas de análisis para comprender cómo
-              los usuarios utilizan la plataforma. Esta información nos ayuda
-              a identificar oportunidades de mejora y optimizar la experiencia
-              general de navegación.
+              Si aceptas el análisis, Sorteos guarda un identificador aleatorio en tu navegador
+              durante 30 días y otro por sesión. Usamos una versión codificada del identificador
+              para estimar visitas únicas y relacionamos la sesión con las compras.
+              Clasificamos el sitio de procedencia y las etiquetas de campaña.
+              Puedes desactivar el análisis más abajo para borrar los identificadores locales
+              y detener la medición en este navegador.
             </p>
 
           </section>

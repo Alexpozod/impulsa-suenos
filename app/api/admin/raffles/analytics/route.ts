@@ -53,9 +53,16 @@ if (!auth.authorized) {
     const days=new URL(req.url).searchParams.get("days")
     if(days!==null){
       if(!["0","1","7","30"].includes(days))return NextResponse.json({error:"invalid_days"},{status:400})
-      const {data:rows,error}=await supabase.schema("raffles").rpc("performance_v1",{p_scope:scope,p_days:Number(days)})
+      const query=new URL(req.url).searchParams
+      const db=supabase.schema("raffles")
+      const args={p_scope:scope,p_days:Number(days)}
+      const [{data:rows,error},summary]=await Promise.all([
+        db.rpc("performance_v1",args),
+        db.rpc("acquisition_v1",{...args,p_raffle:query.get("raffle")||null,p_source:query.get("source")||null,p_campaign:query.get("campaign")||null})
+      ])
+      if(summary.error||!summary.data)throw Error("acquisition_unavailable")
       if(error||!Array.isArray(rows))throw Error("performance_unavailable")
-      return NextResponse.json({rows},{headers:{"Cache-Control":"private, no-store"}})
+      return NextResponse.json({rows,summary:summary.data},{headers:{"Cache-Control":"private, no-store"}})
     }
     const {data,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_scope:scope})
     if (error || !data) throw error || new Error("admin_metrics_unavailable")

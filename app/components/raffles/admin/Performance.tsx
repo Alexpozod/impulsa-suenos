@@ -1,6 +1,7 @@
 "use client"
 import {useState,useEffect} from "react"
 import {raffleAdminFetch} from "@/lib/raffles/admin/raffleAdminFetch"
+import ChannelReport,{type Summary} from "./ChannelReport"
 import {cleanTag} from "@/lib/raffles/analytics/attribution"
 
 type Row={rid:string,title:string,source:string,medium:string|null,campaign:string|null,ad:string|null,
@@ -12,6 +13,7 @@ const field="block mt-1 w-full rounded-xl bg-[#FAF9F5] border border-[#002314]/2
 export default function Performance({scope}:{scope:string}){
   const [days,period]=useState("7")
   const [items,receive]=useState<Row[]|null>(null)
+  const [summary,report]=useState<Summary|null>(null)
   const [failed,fail]=useState(false)
   const [raffles,list]=useState<Raffle[]>([])
   const [rid,select]=useState("")
@@ -30,22 +32,23 @@ export default function Performance({scope}:{scope:string}){
     let live=true
     receive(null)
     fail(false)
-    raffleAdminFetch("/api/admin/raffles/analytics?scope="+scope+"&days="+days,{cache:"no-store"}).then(async r=>{
+    const query=new URLSearchParams({scope,days,raffle:rid,source:channel,campaign})
+    raffleAdminFetch("/api/admin/raffles/analytics?"+query,{cache:"no-store"}).then(async r=>{
       if(!r.ok)throw Error()
       const json=await r.json()
-      if(live)receive(json.rows)
+      if(live){receive(json.rows);report(json.summary)}
     }).catch(()=>{if(live)fail(true)})
     return ()=>{live=false}
-  },[scope,days,revision])
+  },[scope,days,revision,rid,channel,campaign])
   const byRaffle=(items||[]).filter(r=>!rid||r.rid===rid)
   const byChannel=byRaffle.filter(r=>!channel||channel===r.source)
   const rows=byChannel.filter(r=>!campaign||campaign===r.campaign)
-  const sum=(k:keyof Row)=>rows.reduce((n,r)=>n+Number(r[k]??0),0)
-  const visits=sum("visits"),paid=sum("purchases"),revenue=sum("revenue")
+  const totals=summary?.totals
+  const visits=totals?.visits??0,paid=totals?.purchases??0,revenue=totals?.revenue??0
   const selected=raffles.find(r=>r.id===rid)
   return <section className="space-y-5 p-5 rounded-3xl bg-[#EDE8FD] text-[#002314]">
     <div className="flex justify-between items-center flex-wrap gap-3">
-      <h2 className="text-2xl font-bold">Rendimiento por anuncio</h2>
+      <h2 className="text-2xl font-bold">Rendimiento por canal y anuncio</h2>
       <button className="underline" onClick={()=>refresh(x=>x+1)}>Actualizar</button>
     </div>
     <p className="text-sm">Estos filtros solo afectan este bloque. Los días incluyen hoy en Chile. Cada compra se agrupa por el inicio de la visita o, si falta, por la fecha de la orden.</p>
@@ -57,18 +60,21 @@ export default function Performance({scope}:{scope:string}){
         <option value="">Todos</option>{raffles.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}
       </select></label>
       <label>Origen<select className={field} value={channel} onChange={e=>{setChannel(e.target.value);setSpend("");setCampaign("")}}>
-        <option value="">Todos</option>{[...new Set(byRaffle.map(r=>r.source))].map(c=><option key={c}>{c}</option>)}
+        <option value="">Todos</option>{(summary?.sources||[]).map(c=><option key={c}>{c}</option>)}
       </select></label>
       <label>Campaña publicitaria<select className={field} value={campaign} onChange={e=>{setCampaign(e.target.value);setSpend("")}}>
-        <option value="">Todas</option>{[...new Set(byChannel.map(r=>r.campaign))].map(c=>c&&<option key={c}>{c}</option>)}
+        <option value="">Todas</option>{(summary?.campaigns||[]).map(c=>c&&<option key={c}>{c}</option>)}
       </select></label>
     </div>
-    {failed?<p role="alert">No se pudo cargar el rendimiento.</p>:!items?<p>Cargando…</p>:!rows.length?<p>Sin actividad registrada para esta selección.</p>:<>
+    {failed?<p role="alert">No se pudo cargar el rendimiento.</p>:!items||!totals||!summary?<p>Cargando…</p>:!visits&&!totals.attempts?<p>Sin actividad registrada para esta selección.</p>:<>
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {Object.entries({"Visitas medidas":visits,"Visitas al checkout":sum("checkouts"),"Intentos de pago":sum("attempts"),"Compras aprobadas":paid,
-          "Conversión de visitas":ratio(sum("buyers"),visits),"Aprobación de pagos":ratio(paid,sum("attempts")),"Cobrado":money(revenue),"Compras sin visita medida":sum("untracked")}).map(([k,v])=>
+        {Object.entries({"Visitas medidas":visits,"Visitas al checkout":totals.checkouts,"Intentos de pago":totals.attempts,"Compras aprobadas":paid,
+          "Conversión de visitas":ratio(totals.buyers,visits),"Aprobación de pagos":ratio(paid,totals.attempts),"Cobrado":money(revenue),"Compras sin visita medida":totals.untracked}).map(([k,v])=>
           <div className="rounded-xl p-3 bg-[#FAF9F5]" key={k}><dt className="text-sm">{k}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
       </dl>
+      <ChannelReport summary={summary}/>
+      {rows.length>0&&<details><summary className="cursor-pointer font-semibold">Detalle por sorteo y anuncio</summary>
+      <p className="text-sm my-2">Una visita puede incluir varios sorteos. Esta tabla omite las visitas que solo vieron la portada.</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead><tr>{["Sorteo","Origen y medio","Campaña","Anuncio","Visitas","Checkout","Intentos","Compras","Conversión","Cobrado"].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
@@ -77,6 +83,7 @@ export default function Performance({scope}:{scope:string}){
           </tr>)}</tbody>
         </table>
       </div>
+      </details>}
       {scope==="sales"&&<div className="rounded-xl p-4 bg-[#FAF9F5] space-y-2">
         <label>Gasto en publicidad de la selección ($ CLP)
           <input type="number" min="0" className={field+" max-w-xs"} value={spend} placeholder="Ingresa el gasto" onChange={e=>setSpend(e.target.value)}/>
@@ -85,7 +92,7 @@ export default function Performance({scope}:{scope:string}){
         <p className="text-sm">Simulación sin guardar. Filtra una campaña y usa el gasto del mismo período. El retorno usa ingresos brutos y puede incluir tráfico orgánico si mezclas orígenes.</p>
       </div>}
     </>}
-    <p className="text-sm">Se mide una visita por sorteo y pestaña con permiso de análisis. Una nueva etiqueta o 30 minutos sin actividad medida inician otra visita. La conversión indica qué porcentaje de visitas tuvo al menos una compra. Los pagos sin visita se incluyen en el total cobrado.</p>
+    <p className="text-sm">El total cuenta una visita por sesión de pestaña con permiso de análisis, aunque se abran varios sorteos. Una nueva etiqueta o 30 minutos sin actividad medida inician otra visita. La conversión indica qué porcentaje de visitas tuvo al menos una compra. Los pagos sin visita se incluyen en el total cobrado.</p>
     {selected?<Builder key={selected.id} raffle={selected}/>:<p>Selecciona un sorteo para crear enlaces de seguimiento.</p>}
   </section>
 }
