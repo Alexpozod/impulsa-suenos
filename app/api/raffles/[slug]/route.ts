@@ -58,6 +58,7 @@ export async function GET(
           generated_ticket_count,
           sold_ticket_count,
           reserved_ticket_count,
+          allow_public_winners,
           min_tickets_goal,
           ticket_min_number,
           ticket_max_number,
@@ -202,7 +203,7 @@ const {
       },
 
         winners:
-        winners || []
+        raffle.allow_public_winners && ["ended","completed"].includes(raffle.status) ? winners || [] : []
 
     })
 

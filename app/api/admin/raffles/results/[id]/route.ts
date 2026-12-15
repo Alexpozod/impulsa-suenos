@@ -21,7 +21,7 @@ const patchSchema = z.object({
     .optional(),
 
   delivery_status:
-    z.string()
+    z.literal("delivered")
     .optional(),
 
   delivery_notes:
@@ -133,7 +133,7 @@ export async function PATCH(
         .schema("raffles")
         .from("raffle_results")
         .update(
-          parsed.data
+          parsed.data.delivery_status ? {...parsed.data, delivered_by:user.id} : parsed.data
         )
         .eq("id", id)
         .select()
@@ -250,6 +250,7 @@ export async function DELETE(
         .eq("id", id)
         .single()
 
+    if (result?.delivery_status === "delivered") return NextResponse.json({error:"already_delivered"},{status:409})
     if (!result) {
 
       return NextResponse.json(

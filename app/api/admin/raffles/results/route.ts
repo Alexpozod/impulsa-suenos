@@ -149,10 +149,16 @@ export async function GET(
       )
     }
 
+    const db = supabase.schema("raffles")
+    const [closing, list] = await Promise.all([
+      db.from("sales_closings_v1").select("closed_at,totals").eq("raffle_id",raffle_id).maybeSingle(),
+      db.from("draw_exports_v1").select("list_hash,entry_count,exported_at").eq("raffle_id",raffle_id).maybeSingle()
+    ])
+    if (closing.error || list.error) throw new Error("closing_read_failed")
     return NextResponse.json({
-
       ok: true,
-
+      closing: closing.data,
+      list: list.data,
       results:
         results || []
 
@@ -266,7 +272,7 @@ export async function POST(
       prize_position,
       prize_title,
       visibility_mode =
-        "public"
+        "hidden"
 
     } = parsed.data
 

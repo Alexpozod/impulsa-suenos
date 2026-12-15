@@ -148,7 +148,7 @@ export async function POST(
         .eq(
           "id",
           raffle_id
-        )
+        ).eq("status","paused").select("id").single()
 
     if (error) {
 

@@ -162,7 +162,7 @@ await requireRaffleAdmin({
        PAUSE RAFFLE
     ========================================= */
 
-    await supabase
+    const {error:pauseError} = await supabase
       .schema("raffles")
       .from("raffles")
       .update({
@@ -173,7 +173,8 @@ await requireRaffleAdmin({
           new Date().toISOString()
 
       })
-      .eq("id", raffle_id)
+      .eq("id", raffle_id).eq("status","active").select("id").single()
+    if (pauseError) return NextResponse.json({error:"Actualiza el estado del sorteo."},{status:409})
 
     return NextResponse.json({
 

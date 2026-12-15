@@ -26,7 +26,11 @@ export default function RaffleResultDetailPage() {
     useState(1)
 
   const [visibilityMode, setVisibilityMode] =
-    useState("public")
+    useState("hidden")
+  const [closing,setClosing] = useState<any>(null)
+  const [list,setList] = useState<any>(null)
+  const [readError,setReadError] = useState(false)
+  const clp = (value:number) => "$" + Number(value).toLocaleString("es-CL",{maximumFractionDigits:2})
 
   const [loading, setLoading] =
     useState(false)
@@ -72,13 +76,17 @@ async function loadResults() {
     const json =
       await response.json()
 
+    if (!response.ok) throw new Error("results_unavailable")
+    setReadError(false)
+    setClosing(json.closing)
+    setList(json.list)
     setResults(
       json.results || []
     )
 
   } catch (error) {
 
-    console.error(error)
+    setReadError(true)
 
   } finally {
 
@@ -146,6 +154,7 @@ async function updateDelivery(
   resultId: string,
   status: string
 ) {
+  if (!window.confirm("¿Confirmas que el premio ya fue entregado? Se guardarán la fecha y tu usuario. El ganador ya no se podrá eliminar.")) return
 
   try {
 
@@ -202,6 +211,7 @@ async function updateDelivery(
 async function addEvidence(
   resultId: string
 ) {
+  if (!window.confirm("La evidencia tendrá un enlace público. Usa solo material autorizado sin datos de contacto, bancarios ni documentos privados. ¿Continuar?")) return
 
   const input =
     document.createElement(
@@ -433,6 +443,11 @@ async function deleteWinner(
 }
 
 async function registerWinner() {
+  if (readError || !list || loadingResults) {
+    alert("Comprueba el listado oficial en Exportaciones antes de registrar un ganador.")
+    return
+  }
+  if (visibilityMode === "public" && !window.confirm("¿Publicar el nombre del ganador y el código de su ticket?")) return
 
   try {
 
@@ -504,6 +519,7 @@ async function registerWinner() {
     setTicketCode("")
     setPrizeTitle("")
     setPrizePosition(1)
+    setVisibilityMode("hidden")
 
   } catch (error) {
 
@@ -528,7 +544,7 @@ async function registerWinner() {
 
         <h1 className="text-3xl font-bold">
 
-          Registro de Ganadores
+          Registro de ganadores
 
         </h1>
 
@@ -539,6 +555,26 @@ async function registerWinner() {
         </p>
 
       </div>
+
+      {readError ? <p role="alert">No se pudo cargar el cierre. Actualiza la página.</p> :
+        !loadingResults && <section className="rounded-2xl border border-[#002314]/20 p-6 space-y-3">
+          <h2 className="text-xl font-bold">Cierre de ventas</h2>
+          {closing ? <>
+            <p>Cuadratura guardada el {new Date(closing.closed_at).toLocaleString("es-CL",{timeZone:"America/Santiago"})} · Hora de Chile</p>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries({revenue:"Ventas", providerFees:"Pasarela", platformFees:"Plataforma",
+                ivaFees:"IVA de plataforma",affiliateFees:"Afiliados",creatorNet:"Neto del organizador",
+                balance:"Diferencia contable"}).map(([key,label]) =>
+                <div key={key}><dt>{label}</dt><dd className="font-bold">{clp(closing.totals[key])}</dd></div>)}
+            </dl>
+            <p>{closing.totals.payments} pagos · {closing.totals.issued} tickets con bonos incluidos · {closing.totals.gifts} cortesías</p>
+          </> : <p>Sin cuadratura de cierre guardada.</p>}
+          <h2 className="text-xl font-bold">AppSorteos</h2>
+          {list ? <p>{list.entry_count} participaciones · Identificador del archivo <strong>{list.list_hash.slice(0,12)}</strong></p>
+            : <p>Falta descargar la lista oficial.</p>}
+          <a className="underline" href="/admin/raffles/exports">Ir a Exportaciones</a>
+          <p>Premios entregados · {results.filter(x=>x.delivery_status==="delivered").length} de {results.length} registrados</p>
+        </section>}
 
       <div
         className="
@@ -705,7 +741,7 @@ async function registerWinner() {
 
         <button
 
-          disabled={loading}
+          disabled={loading || loadingResults || readError || !list}
 
           onClick={registerWinner}
 
@@ -820,7 +856,8 @@ async function registerWinner() {
 
   Entrega:
   {" "}
-  {result.delivery_status || "pending"}
+  {result.delivery_status === "delivered" ? "Entregado" : "Pendiente"}
+  {result.delivered_at && " · " + new Date(result.delivered_at).toLocaleString("es-CL",{timeZone:"America/Santiago"})}
 
 </div>
 
@@ -964,7 +1001,7 @@ async function registerWinner() {
 
   )}
 
-<button
+<button hidden={result.delivery_status==="delivered"}
 
   onClick={() =>
     updateDelivery(
@@ -1007,7 +1044,7 @@ async function registerWinner() {
 
 </button>
 
-<button
+<button hidden={result.delivery_status==="delivered"}
 
   onClick={() =>
     deleteWinner(

@@ -112,7 +112,7 @@ console.log(
 
     const confirmed =
       window.confirm(
-        "¿Confirmar acción?"
+        endpoint.endsWith("/end") ? "¿Finalizar las ventas y guardar la cuadratura? El sorteo dejará de aceptar compras." : "¿Confirmar acción?"
       )
 
     if (!confirmed) {
@@ -698,7 +698,7 @@ async function exportExcel(
                           />
 
                           <ActionButton
-  label="End"
+  label="Finalizar ventas"
                             color="red"
                             onClick={() =>
                               action(
@@ -728,7 +728,7 @@ async function exportExcel(
     />
 
     <ActionButton
-      label="End"
+      label="Finalizar ventas"
       color="red"
       onClick={() =>
         action(

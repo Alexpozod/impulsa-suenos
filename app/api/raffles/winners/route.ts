@@ -72,6 +72,8 @@ await supabase
     cover_image,
     end_date
   `)
+  .eq("allow_public_winners",true)
+  .in("status",["ended","completed"])
   .in(
     "id",
     raffleIds.length
@@ -98,7 +100,7 @@ await supabase
 
    const result =
 
-(winners || []).map(
+(winners || []).filter(winner => raffleMap.has(winner.raffle_id)).map(
 
   winner => ({
 

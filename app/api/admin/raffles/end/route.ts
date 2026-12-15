@@ -114,96 +114,20 @@ await requireRaffleAdmin({
       raffle_id
     } = parsed.data
 
-    /* =========================================
-       LOAD RAFFLE
-    ========================================= */
-
-    const { data: raffle } =
-      await supabase
-        .schema("raffles")
-        .from("raffles")
-        .select(`
-          id,
-          status
-        `)
-        .eq("id", raffle_id)
-        .maybeSingle()
-
-    if (!raffle) {
-
-      return NextResponse.json(
-        {
-          error: "raffle_not_found"
-        },
-        {
-          status: 404
-        }
-      )
-    }
-
-    /* =========================================
-       VALIDATE STATE
-    ========================================= */
-
-    if (
-      raffle.status !== "active" &&
-      raffle.status !== "paused"
-    ) {
-
-      return NextResponse.json(
-        {
-          error:
-            "invalid_raffle_state"
-        },
-        {
-          status: 400
-        }
-      )
-    }
-
-    /* =========================================
-       END RAFFLE
-    ========================================= */
-
-    await supabase
-      .schema("raffles")
-      .from("raffles")
-      .update({
-
-        status: "ended",
-
-        updated_at:
-          new Date().toISOString()
-
-      })
-      .eq("id", raffle_id)
-
-    return NextResponse.json({
-
-      ok: true,
-
-      raffle_id,
-
-      status:
-        "ended"
-
+    const {data,error} = await supabase.schema("raffles").rpc("close_sales_v1", {
+      rid: raffle_id, actor: user.id
     })
-
-  } catch (error) {
-
-    console.error(
-      "end raffle error",
-      error
-    )
-
-    return NextResponse.json(
-      {
-        error:
-          "server_error"
-      },
-      {
-        status: 500
+    if (error || !data?.ok) {
+      const reasons: Record<string,string> = {
+        invalid_raffle_state: "Actualiza la página y revisa el estado del sorteo.",
+        sales_pending: "Hay órdenes, reservas o pagos en curso. Espera su resolución antes del cierre.",
+        sales_unbalanced: "Revisa la cuadratura de pagos, comisiones y tickets antes de cerrar.",
+        draw_inconsistent: "La lista de participaciones no coincide con las órdenes. Revisa los tickets."
       }
-    )
+      return NextResponse.json({error:reasons[error?.message ?? ""] ?? "No se pudo confirmar el cierre. Actualiza la página."},{status:409})
+    }
+    return NextResponse.json(data)
+  } catch {
+    return NextResponse.json({error:"No se pudo completar el cierre."},{status:500})
   }
 }
