@@ -41,13 +41,13 @@ await context.params
 
 const {
 
-data:plan
+data:plan,error:planError
 
 }
 =
 await supabase
 .schema("raffles")
-.from("financial_plans")
+.from("raffle_financial_plans")
 .select("*")
 .eq(
 "raffle_id",
@@ -55,6 +55,7 @@ raffleId
 )
 .maybeSingle()
 
+if(planError) throw planError
 if(!plan){
 
 return NextResponse.json({
@@ -65,63 +66,10 @@ exists:false
 
 }
 
-const {
-
-data:payments
-
-}
-=
-await supabase
-.schema("raffles")
-.from("payments")
-.select(`
-amount_clp
-`)
-.eq(
-"raffle_id",
-raffleId
-)
-.eq(
-"status",
-"approved"
-)
-
-const {
-
-data:tickets
-
-}
-=
-await supabase
-.schema("raffles")
-.from("ticket_inventory")
-.select("id")
-.eq(
-"raffle_id",
-raffleId
-)
-.eq(
-"status",
-"paid"
-)
-
-const revenue =
-(payments||[])
-.reduce(
-
-(sum:any,row:any)=>
-
-sum+
-Number(
-row.amount_clp||0
-),
-
-0
-
-)
-
-const soldTickets =
-tickets?.length || 0
+const {data: totals,error} = await supabase.schema("raffles").rpc("admin_metrics_v1",{p_raffle:raffleId,p_scope:"all"})
+if (error || !totals) throw error || new Error("metrics_unavailable")
+const revenue = totals.revenue
+const soldTickets = totals.tickets
 
 const progress =
 plan.required_revenue > 0

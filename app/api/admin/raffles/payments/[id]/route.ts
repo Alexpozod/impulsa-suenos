@@ -1,3 +1,4 @@
+import { reportFees } from "@/lib/raffles/admin/reportFees"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
@@ -154,7 +155,7 @@ const {
 
   payment: {
 
-    ...data,
+    ...(await reportFees(supabase,[data]))[0],
 
     tickets:
       tickets || []

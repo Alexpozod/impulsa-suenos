@@ -2,7 +2,7 @@
 
 import {
   useEffect,
-  useMemo,
+
   useState
 }
 from "react"
@@ -110,23 +110,7 @@ export default function AdminRaffleDetailPage() {
   const fraud =
     data?.fraud || []
 
- const conversionRate =
-  useMemo(() => {
-
-    if (
-      metrics.orders <= 0
-    ) {
-      return "0.00"
-    }
-
-    return (
-      (
-        metrics.payments /
-        metrics.orders
-      ) * 100
-    ).toFixed(2)
-
-  }, [metrics])
+  const conversionRate = Number(metrics.conversionRate ?? 0).toFixed(2)
 
   if (loading) {
 
@@ -163,29 +147,29 @@ export default function AdminRaffleDetailPage() {
       >
 
         <MetricCard
-          title="Revenue"
+          title="Cobrado"
           value={`$${Number(
             metrics.revenue || 0
           ).toLocaleString()}`}
         />
 
         <MetricCard
-          title="Orders"
+          title="Órdenes"
           value={metrics.orders || 0}
         />
 
         <MetricCard
-          title="Payments"
-          value={metrics.payments || 0}
+          title="Pagos aprobados"
+          value={metrics.paymentSuccess || 0}
         />
 
         <MetricCard
-          title="Paid Tickets"
+          title="Emitidos por compras"
           value={metrics.paidTickets || 0}
         />
 
         <MetricCard
-          title="Conversion"
+          title="Conversión de pagos"
           value={`${conversionRate}%`}
         />
 
@@ -299,108 +283,81 @@ export default function AdminRaffleDetailPage() {
   />
 
 <MetricCard
-  title="Gross Revenue"
+  title="Ingreso contable"
   value={`$${Number(
     metrics.grossRevenue || 0
   ).toLocaleString()}`}
 />
 
 <MetricCard
-  title="Provider Fees"
+  title="Comisiones de pasarela"
   value={`$${Number(
     metrics.providerFees || 0
   ).toLocaleString()}`}
 />
 
 <MetricCard
-  title="Platform Fees"
+  title="Comisión de plataforma"
   value={`$${Number(
     metrics.platformFees || 0
   ).toLocaleString()}`}
 />
 
 <MetricCard
-  title="IVA Fees"
+  title="IVA de plataforma"
   value={`$${Number(
     metrics.ivaFees || 0
   ).toLocaleString()}`}
 />
 
 <MetricCard
-  title="Creator Net"
+  title="Neto registrado del organizador"
   value={`$${Number(
     metrics.creatorNet || 0
   ).toLocaleString()}`}
 />
 
 <MetricCard
-  title="Platform Net"
+  title="Comisión sin IVA"
   value={`$${Number(
     metrics.platformNet || 0
   ).toLocaleString()}`}
 />  
 
 <MetricCard
-  title="Visits"
+  title="Vistas atribuidas"
   value={metrics.visits || 0}
 />
 
 <MetricCard
-  title="Begin Checkout"
+  title="Intentos de pago"
   value={metrics.beginCheckout || 0}
 />
 
 <MetricCard
-  title="Payment Success"
+  title="Pagos aprobados"
   value={metrics.paymentSuccess || 0}
 />
 
 <MetricCard
-  title="Payment Failed"
+  title="Pagos fallidos"
   value={metrics.paymentFailed || 0}
 />
 
 <MetricCard
-  title="Revenue / Visit"
-  value={`$${Number(
+  title="Ingreso por vista"
+  value={metrics.revenuePerVisit == null ? "Sin datos" : `$${Number(
     metrics.revenuePerVisit || 0
   ).toFixed(0)}`}
 />
 
-<MetricCard
-  title="Creator Pending"
-  value={`$${Number(
-    metrics.creatorPending || 0
-  ).toLocaleString()}`}
-/>
+<MetricCard title="Comisiones de afiliados" value={"$"+Number(metrics.affiliateFees).toLocaleString("es-CL")} />
+<MetricCard title="Diferencia contable" value={"$"+Number(metrics.balance).toLocaleString("es-CL")} />
+<MetricCard title="Tickets comprados" value={metrics.purchasedTickets} />
+<MetricCard title="Bonos" value={metrics.bonus} />
+<MetricCard title="Cortesías" value={metrics.gifts} />
+<MetricCard title="Liquidación al organizador" value="Sin registro verificable" />
 
-<MetricCard
-  title="Creator Paid"
-  value={`$${Number(
-    metrics.creatorPaid || 0
-  ).toLocaleString()}`}
-/>
-
-<MetricCard
-  title="Creator Available"
-  value={`$${Number(
-    metrics.creatorAvailable || 0
-  ).toLocaleString()}`}
-/>
-
-<MetricCard
-  title="Platform Pending"
-  value={`$${Number(
-    metrics.platformPending || 0
-  ).toLocaleString()}`}
-/>
-
-<MetricCard
-  title="Payout Status"
-  value={
-    metrics.payoutStatus || "-"
-  }
-/>
 
 </div>
 
@@ -808,7 +765,7 @@ export default function AdminRaffleDetailPage() {
             >
 
               <p className="text-[#002314] text-sm">
-                Gross Revenue
+                Ingreso contable
               </p>
 
               <p className="text-2xl font-bold text-emerald-800 mt-2">
@@ -832,7 +789,7 @@ export default function AdminRaffleDetailPage() {
             >
 
               <p className="text-[#002314] text-sm">
-                Creator Net
+                Neto registrado del organizador
               </p>
 
               <p className="text-2xl font-bold text-[#7048E8] mt-2">
@@ -856,7 +813,7 @@ export default function AdminRaffleDetailPage() {
             >
 
               <p className="text-[#002314] text-sm">
-                Platform Net
+                Comisión sin IVA
               </p>
 
               <p className="text-2xl font-bold text-[#7048E8] mt-2">

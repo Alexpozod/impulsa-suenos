@@ -1,4 +1,5 @@
 "use client"
+import ReportScope from "@/app/components/raffles/admin/ReportScope"
 
 import {
   useEffect,
@@ -26,7 +27,7 @@ export default function AdminRafflesPage() {
 const revenueChart =
   Object.entries(
     data?.dailyRevenue || {}
-  ).map(
+  ).sort(([a],[b])=>a.localeCompare(b)).map(
 
     ([date, value]) => ({
 
@@ -46,7 +47,7 @@ const revenueChart =
 
   }, [])
 
-  async function load() {
+  async function load(scope="all") {
 
     try {
 
@@ -56,7 +57,7 @@ const revenueChart =
 
 const res =
   await fetch(
-    "/api/admin/raffles/analytics",
+    `/api/admin/raffles/analytics?scope=${scope}`,
     {
       headers: {
         Authorization:
@@ -68,7 +69,7 @@ const res =
       const json =
         await res.json()
 
-      setData(json)
+      setData(res.ok ? json : null)
 
     } catch (error) {
 
@@ -89,6 +90,7 @@ const res =
     )
   }
 
+  if (!data) return <p role="alert">No se pudo cargar el informe.</p>
   return (
 
     <div className="p-8 space-y-8">
@@ -100,8 +102,9 @@ const res =
 </h1>
 
         <p className="text-[#002314] mt-2">
-  Revenue, conversiones, marketing e influencers
+  Cobros, conversión y origen de las ventas
 </p>
+<ReportScope report={data} change={load} />
 
       </div>
 
@@ -256,7 +259,7 @@ Resultados
       >
 
         <Card
-          title="Revenue"
+          title="Cobrado"
           value={`$${Number(
             data?.revenue || 0
           ).toLocaleString()}`}
@@ -280,7 +283,7 @@ Resultados
         />
 
             <Card
-            title="Visits"
+            title="Vistas atribuidas"
             value={
                 Number(
                 data?.visits || 0
@@ -289,15 +292,15 @@ Resultados
             />
 
             <Card
-            title="AOV"
+            title="Promedio por pago"
             value={`$${Number(
                 data?.avgOrderValue || 0
             ).toLocaleString()}`}
             />
 
             <Card
-            title="Revenue / Visit"
-            value={`$${Number(
+            title="Ingreso por vista"
+            value={data.revenuePerVisit == null ? "Sin datos" : `$${Number(
                 data?.revenuePerVisit || 0
             ).toFixed(0)}`}
             />
@@ -392,17 +395,17 @@ Resultados
       >
 
         <Card
-          title="Begin Checkout"
+          title="Intentos de pago"
           value={data?.beginCheckout || 0}
         />
 
         <Card
-          title="Payment Success"
+          title="Pagos aprobados"
           value={data?.paymentSuccess || 0}
         />
 
         <Card
-          title="Payment Failed"
+          title="Pagos fallidos"
           value={data?.paymentFailed || 0}
         />
 

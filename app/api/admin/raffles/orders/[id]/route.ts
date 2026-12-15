@@ -1,3 +1,4 @@
+import { reportFees } from "@/lib/raffles/admin/reportFees"
 import { NextResponse }
 from "next/server"
 
@@ -292,7 +293,7 @@ export async function GET(
       order,
 
       payments:
-        payments || [],
+        await reportFees(supabase,payments),
 
       tickets:
         tickets || [],

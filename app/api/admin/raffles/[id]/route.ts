@@ -1,3 +1,4 @@
+import { reportFees } from "@/lib/raffles/admin/reportFees"
 import { NextResponse }
 from "next/server"
 
@@ -240,88 +241,9 @@ const totalTickets =
    ANALYTICS COUNTS
 ========================= */
 
-const [
-  beginCheckoutResult,
-  paymentSuccessResult,
-  paymentFailedResult
-] = await Promise.all([
-
-  supabase
-    .schema("raffles")
-    .from("analytics_events")
-    .select("*", {
-      count: "exact",
-      head: true
-    })
-    .eq("raffle_id", raffle_id)
-    .eq(
-      "event_type",
-      "begin_checkout"
-    ),
-
-  supabase
-    .schema("raffles")
-    .from("analytics_events")
-    .select("*", {
-      count: "exact",
-      head: true
-    })
-    .eq("raffle_id", raffle_id)
-    .eq(
-      "event_type",
-      "payment_success"
-    ),
-
-  supabase
-    .schema("raffles")
-    .from("analytics_events")
-    .select("*", {
-      count: "exact",
-      head: true
-    })
-    .eq("raffle_id", raffle_id)
-    .eq(
-      "event_type",
-      "payment_failed"
-    )
-
-])
-
-const beginCheckout =
-  beginCheckoutResult.count || 0
-
-const paymentSuccess =
-  paymentSuccessResult.count || 0
-
-const paymentFailed =
-  paymentFailedResult.count || 0
-
-/* =========================
-   PAGE VIEW COUNTS
-========================= */
-
-const {
-  count: visitsCount
-} =
-  await supabase
-    .schema("raffles")
-    .from("tracking_events")
-    .select("*", {
-      count: "exact",
-      head: true
-    })
-    .eq("raffle_id", raffle_id)
-    .eq(
-      "event_type",
-      "page_view"
-    )
-
-    const visits =
-  visitsCount || 0
-
-/* =========================
-   TICKETS
-========================= */
+const {data: summary,error: summaryError} = await supabase.schema("raffles")
+  .rpc("admin_metrics_v1",{p_raffle:raffle_id,p_scope:"all"})
+if (summaryError || !summary) throw summaryError || new Error("metrics_unavailable")
 
 const {
   data: tickets
@@ -410,196 +332,12 @@ const {
        METRICS
     ========================= */
 
-    const revenue =
-      (payments || [])
-        .filter(
-          p =>
-            p.status === "approved"
-        )
-        .reduce(
-          (sum, p) =>
-            sum +
-            Number(
-              p.amount_clp || 0
-            ),
-          0
-        )
-
-        /* =========================
-   LEDGER BREAKDOWN
-========================= */
-
-const grossRevenue =
-  (ledger || [])
-    .filter(
-      l =>
-        l.type === "payment"
-    )
-    .reduce(
-      (sum, l) =>
-        sum +
-        Math.abs(
-          Number(
-            l.amount_clp || 0
-          )
-        ),
-      0
-    )
-
-const providerFees =
-  (ledger || [])
-    .filter(
-      l =>
-        l.type === "fee_provider"
-    )
-    .reduce(
-      (sum, l) =>
-        sum +
-        Math.abs(
-          Number(
-            l.amount_clp || 0
-          )
-        ),
-      0
-    )
-
-const platformFees =
-  (ledger || [])
-    .filter(
-      l =>
-        l.type === "platform_fee"
-    )
-    .reduce(
-      (sum, l) =>
-        sum +
-        Math.abs(
-          Number(
-            l.amount_clp || 0
-          )
-        ),
-      0
-    )
-
-const ivaFees =
-  (ledger || [])
-    .filter(
-      l =>
-        l.type === "platform_fee_iva"
-    )
-    .reduce(
-      (sum, l) =>
-        sum +
-        Math.abs(
-          Number(
-            l.amount_clp || 0
-          )
-        ),
-      0
-    )
-
-const creatorNet =
-  (ledger || [])
-    .filter(
-      l =>
-        l.type === "creator_net"
-    )
-    .reduce(
-      (sum, l) =>
-        sum +
-        Math.abs(
-          Number(
-            l.amount_clp || 0
-          )
-        ),
-      0
-    )
-
-const platformNet =
-  platformFees - ivaFees
-
-  /* =========================
-   SETTLEMENT STATUS
-========================= */
-
-const creatorPending =
-  creatorNet
-
-const creatorPaid =
-  0
-
-const creatorAvailable =
-  Math.max(
-    creatorPending -
-    creatorPaid,
-    0
-  )
-
-const platformPending =
-  platformNet
-
-const payoutStatus =
-
-  creatorAvailable <= 0
-
-    ? "paid"
-
-    : raffle.status === "ended"
-
-      ? "pending_payout"
-
-      : "locked"
-
-  /* =========================
-   FUNNEL
-========================= */
-
-const conversionRate =
-  beginCheckout > 0
-    ? (
-        paymentSuccess /
-        beginCheckout
-      ) * 100
-    : 0
-
-const revenuePerVisit =
-  visits > 0
-    ? revenue / visits
-    : 0
-
     return NextResponse.json({
-
-      ok: true,
-
-      raffle,
-
+      ok:true, raffle,
       metrics: {
-
-        revenue,
-
-        grossRevenue,
-        providerFees,
-        platformFees,
-        ivaFees,
-        creatorNet,
-        platformNet,
-        creatorPending,
-        creatorPaid,
-        creatorAvailable,
-        platformPending,
-        payoutStatus,
-        visits,
-        beginCheckout,
-        paymentSuccess,
-        paymentFailed,
-        conversionRate,
-        revenuePerVisit,
-
-        orders:
-          orders?.length || 0,
-
-        payments:
-          payments?.length || 0,
-
+        ...summary,
+        payments: summary.beginCheckout,
+        purchasedTickets: summary.tickets,
         tickets:
   totalTickets,
 
@@ -625,7 +363,7 @@ availableTickets:
         orders || [],
 
       payments:
-        payments || [],
+        await reportFees(supabase,payments),
 
       tickets:
         tickets || [],

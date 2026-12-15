@@ -154,83 +154,11 @@ await requireRaffleAdmin({
     // PAYMENTS
     // =========================
 
-    const { data: payments } = await supabase
-  .schema("raffles")
-  .from("payments")
-  .select(`
-    raffle_id,
-    amount_clp,
-    status
-  `)
-  .in("raffle_id", raffleIds)
-  .eq("status", "approved")
+    const {data: totals,error: statsError} = await supabase.schema("raffles")
+      .rpc("admin_list_metrics_v1",{ids:raffleIds})
+    if (statsError || !totals) throw statsError || new Error("metrics_unavailable")
+    const raffles = data.map(raffle => ({...raffle,...totals[raffle.id]}))
 
-    // =========================
-    // TICKETS
-    // =========================
-
-    const { data: tickets } = await supabase
-  .schema("raffles")
-  .from("ticket_inventory")
-  .select(`
-    raffle_id,
-    status
-  `)
-  .in("raffle_id", raffleIds)
-  .eq("status", "paid")
-
-    // =========================
-    // ORDERS
-    // =========================
-
-    const { data: orders } = await supabase
-      .schema("raffles")
-      .from("orders")
-      .select(`
-        raffle_id
-      `)
-      .in("raffle_id", raffleIds)
-
-    // =========================
-    // BUILD RESPONSE
-    // =========================
-
-    const raffles = data.map((raffle) => {
-      const rafflePayments =
-        payments?.filter(
-          (p) => p.raffle_id === raffle.id
-        ) || []
-
-      const raffleTickets =
-        tickets?.filter(
-          (t) => t.raffle_id === raffle.id
-        ) || []
-
-      const raffleOrders =
-        orders?.filter(
-          (o) => o.raffle_id === raffle.id
-        ) || []
-
-      const revenue = rafflePayments.reduce(
-        (sum, payment) =>
-          sum + Number(payment.amount_clp || 0),
-        0
-      )
-
-      return {
-  ...raffle,
-
-  revenue,
-
-  sold_ticket_count:
-    raffleTickets.length,
-
-  total_orders:
-    raffleOrders.length
-}
-    })
-
-    // =========================
     // RESPONSE
     // =========================
 

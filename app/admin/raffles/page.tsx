@@ -1,4 +1,5 @@
 "use client"
+import ReportScope from "@/app/components/raffles/admin/ReportScope"
 import { raffleAdminFetch } from "@/lib/raffles/admin/raffleAdminFetch"
 
 import Link from "next/link"
@@ -281,7 +282,7 @@ useEffect(() => {
 
 }, [])
 
-async function loadDashboard(){
+async function loadDashboard(scope="all"){
 
   try{
 
@@ -293,7 +294,7 @@ async function loadDashboard(){
     const response =
       await raffleAdminFetch(
 
-        "/api/admin/raffles/analytics",
+        `/api/admin/raffles/analytics?scope=${scope}`,
 
         {
           headers:{
@@ -307,9 +308,7 @@ async function loadDashboard(){
     const json =
       await response.json()
 
-    setDashboardData(
-      json
-    )
+    setDashboardData(response.ok ? json : {error:true})
 
   }
 
@@ -385,6 +384,7 @@ async function loadFinancialPlan(
       await response.json()
 
     if (!json.plan) {
+      setProgressData(null)
 
       return
 
@@ -541,6 +541,7 @@ async function saveFinancialPlan() {
 
     }
 
+    await loadFinancialProgress(selectedRaffle)
     setSaveMessage(
       "✅ Plan guardado"
     )
@@ -920,13 +921,15 @@ dashboardData && (
           mt-2
         "
       >
-        Estado global del negocio de sorteos
+        Resumen de cobros de Sorteos
       </p>
 
     </div>
 
   </div>
 
+  <ReportScope report={dashboardData} change={loadDashboard} />
+  {!dashboardData.error && <>
   <div
     className="
       grid
@@ -984,7 +987,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Tickets Vendidos
+        Tickets comprados
       </div>
 
       <div className="text-2xl font-bold mt-2">
@@ -1035,7 +1038,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Visitas
+        Vistas atribuidas
       </div>
 
       <div className="text-2xl font-bold mt-2">
@@ -1053,7 +1056,7 @@ dashboardData && (
     >
 
       <div className="text-[#002314] text-sm">
-        Ticket Promedio
+        Promedio por pago
       </div>
 
       <div className="text-2xl font-bold mt-2">
@@ -1078,16 +1081,14 @@ dashboardData && (
       </div>
 
       <div className="text-2xl font-bold mt-2">
-        $
-        {Number(
-          dashboardData.revenuePerVisit || 0
-        ).toLocaleString("es-CL")}
+        {dashboardData.revenuePerVisit == null ? "Sin datos" : "$"+Number(dashboardData.revenuePerVisit).toLocaleString("es-CL")}
       </div>
 
     </div>
 
   </div>
 
+  </>}
 </div>
 
 )
@@ -1830,7 +1831,7 @@ p-4
 
 <div className="text-[#002314] text-sm">
 
-Tickets Vendidos
+Tickets comprados
 
 </div>
 
