@@ -1,3 +1,4 @@
+import {partnerCode} from "@/lib/raffles/emails/brand"
 import { randomInt } from "node:crypto"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
@@ -61,12 +62,8 @@ export async function POST(req: Request) {
       from: process.env.RESEND_FROM || "no-reply@impulsasuenos.com",
       to: email,
       subject: "Código de seguridad · ImpulsaSueños Sorteos",
-      html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:auto">
-        <h2>ImpulsaSueños Sorteos</h2>
-        <p>Tu código de seguridad es:</p>
-        <p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p>
-        <p>Válido durante 5 minutos. No lo compartas con nadie.</p>
-      </div>`
+      html: partnerCode(code),
+      text: `Tu código de seguridad es ${code}. Vence en 5 minutos. No lo compartas.`
     })
 
     if (sent.error) {

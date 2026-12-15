@@ -1,3 +1,4 @@
+import {button,frame,site} from "../emails/brand"
 import {createHmac,timingSafeEqual} from "node:crypto"
 export function sign(id:string,secret:string){
  return id+"."+createHmac("sha256",secret).update("raffles:resume:v1:"+id).digest("hex")
@@ -16,7 +17,11 @@ export async function deliver(cart:{id:string,email:string,sent:number},secret:s
  const note="Puedes volver para revisar tus participaciones. El precio, el cupón y la disponibilidad se verifican al regresar. No hay tickets reservados. Si ya pagaste, consulta tus participaciones antes de volver a pagar."
  const result=await send({from:"ImpulsaSueños <tickets@impulsasuenos.com>",to:cart.email,subject:title,
  text:title+"\n"+note+"\nRevisar selección "+resume+"\nCancelar recordatorios "+stop,
- html:'<div style="background:#faf9f5;padding:28px;color:#002314;font:16px/1.6 Arial"><b>ImpulsaSueños · Sorteos</b><h2>'+title+'</h2><p>'+note+'</p><p><a style="background:#7048e8;color:white;padding:12px 18px;border-radius:12px;display:inline-block" href="'+resume+'">Revisar selección</a></p><a style="color:#002314" href="'+stop+'">Cancelar recordatorios</a></div>'},
+ html:frame(title,"Retoma tu selección y revisa el total antes de pagar.",
+ "<p>Puedes volver a tu selección para revisar las participaciones, el precio y el cupón.</p>"+
+ button(resume,"Revisar selección")+
+ '<p>Los tickets no están reservados. Comprobaremos la disponibilidad al regresar.</p><p>Si ya pagaste, consulta <a style="color:#5D36CC" href="'+site+'/my-tickets">Mis participaciones</a> antes de volver a pagar.</p>',
+ 'Recibes este mensaje porque solicitaste recordatorios de compra.<br><a style="color:#5D36CC" href="'+stop+'">Cancelar recordatorios</a>')},
  {idempotencyKey:"raffles-cart-"+cart.id+"-"+cart.sent})
  return !result.error
 }
