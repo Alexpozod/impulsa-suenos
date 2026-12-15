@@ -27,14 +27,15 @@ export async function DELETE(
     const { id } =
       await context.params
 
-    await supabase
+    const {error}=await supabase
       .schema("raffles")
       .from("financial_extra_prizes")
       .delete()
       .eq(
         "id",
         id
-      )
+      ).select("id").single()
+    if(error) throw error
 
     return NextResponse.json({
 

@@ -25,14 +25,10 @@ export async function POST(
       cost
     } = body
 
-    console.log(
-  "EXTRA PRIZE BODY =>",
-  JSON.stringify(
-    body,
-    null,
-    2
-  )
-)
+    if (typeof name!=="string" || !name.trim() || typeof raffle_id!=="string" ||
+        !Number.isSafeInteger(cost) || cost<=0 || cost>=1e12) {
+      return NextResponse.json({error:"Revisa el nombre y el costo del premio."},{status:400})
+    }
 
     const { data, error } =
       await supabase
@@ -52,22 +48,7 @@ export async function POST(
         .select()
         .single()
 
-    if (error) {
-
-  console.error(
-    "INSERT EXTRA PRIZE ERROR =>",
-    error
-  )
-
-  throw error
-
-}
-
-console.log(
-  "EXTRA PRIZE CREATED =>",
-  data
-)
-
+    if (error) throw error
     return NextResponse.json({
 
       ok: true,
