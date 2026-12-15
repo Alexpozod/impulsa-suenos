@@ -431,7 +431,7 @@ useEffect(() => {
 
   }
 
-const formReady=Boolean(buyerName.trim() && buyerEmail.trim() && buyerPhone.trim() && buyerRut.trim() && acceptTerms)
+const formReady=Boolean(buyerName.trim() && buyerEmail.trim() && buyerPhone.trim() && buyerRut.trim() && Number.isInteger(Number(studentDebtAmount)) && Number(studentDebtAmount)>0 && Number(studentDebtAmount)<=999999999999 && acceptTerms)
 useEffect(()=>{if(formReady)window.dispatchEvent(new Event("is-form"))},[formReady])
 async function buyTickets() {
 

@@ -76,6 +76,7 @@ export default function RafflesCookiesPage() {
               durante 30 días y otro por sesión. Usamos una versión codificada del identificador
               para estimar visitas únicas y relacionamos la sesión con las compras.
               Clasificamos el sitio de procedencia y las etiquetas de campaña.
+              También medimos el tiempo activo por sección, el avance por la página y los pasos de compra. Conservamos estos datos de recorrido durante un máximo aproximado de 32 días.
               Puedes desactivar el análisis más abajo para borrar los identificadores locales
               y detener la medición en este navegador.
             </p>

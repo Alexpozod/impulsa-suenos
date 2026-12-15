@@ -33,6 +33,7 @@ export default function RafflesPrivacyPage() {
               de la plataforma.
             </p>
 
+            <p className="mt-4">Si solicitas recordatorios, guardamos tu correo, sorteo, cantidad, código y monto, junto con el permiso y los envíos, durante unos 32 días. Podemos enviarte hasta tres mensajes durante los primeros siete días. Puedes cancelar desde cada mensaje. Conservamos una huella del correo para respetar la baja. Esta opción es independiente del análisis y las novedades.</p>
           </section>
 
           <section>

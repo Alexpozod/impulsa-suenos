@@ -30,7 +30,7 @@ export default function RaffleMeasurement(){
       referrerPolicy:"no-referrer",
       body:JSON.stringify({...visit,visitorId:visitorId(),raffle_slug:details?slug:undefined,event_type:!details?"site_view":step==="checkout"?"checkout_view":"page_view"})
     }).catch(()=>{})
-    if(crypto.randomUUID)return observeJourney(visit.visitId,!details?"Portada":step==="checkout"?"Checkout":"Detalle",consentKey)
+    if(typeof crypto.randomUUID==="function")return observeJourney(visit.visitId,!details?"Portada":step==="checkout"?"Checkout":"Detalle",consentKey)
   },[choice,eligible,details,slug,step,params])
   if(!choice||(!settings&&(!eligible||choice!=="ask")))return null
   function choose(yes:boolean){
