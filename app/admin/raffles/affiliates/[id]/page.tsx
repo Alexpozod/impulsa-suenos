@@ -1001,7 +1001,7 @@ Detalles
                 />
 
                 <Info
-                label="Flow Order"
+                label="Referencia de pago"
                 value={
                 selectedSale?.paymentReference
                 ? selectedSale.paymentReference

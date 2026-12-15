@@ -27,9 +27,11 @@ type?: "coupon" | "bonus"
 
 export async function resolveCoupon(
 
-  couponCode?: string | null,
+  couponCode: string | null | undefined,
 
-  subtotal: number = 0
+  subtotal: number,
+  raffleId: string,
+  quantity: number
 
 ): Promise<CouponResult> {
 
@@ -57,7 +59,11 @@ export async function resolveCoupon(
       .or(`ends_at.is.null,ends_at.gte.${now}`)
       .maybeSingle()
 
-  if (error || !data) {
+  if (error) throw new Error("coupon_lookup_failed")
+  if (!data || (data.raffle_id && data.raffle_id !== raffleId) ||
+      quantity < (data.min_quantity ?? 1) ||
+      (data.max_quantity != null && quantity > data.max_quantity) ||
+      (data.max_uses != null && data.used_count >= data.max_uses)) {
 
     return {
 

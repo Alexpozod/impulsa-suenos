@@ -89,6 +89,10 @@ if (!auth.authorized) {
       )
     }
 
+    if (payment.provider !== "flow") {
+      return NextResponse.json({ error: "legacy_flow_only" }, { status: 409 })
+    }
+
     if (payment.status === "approved") {
 
       return NextResponse.json({

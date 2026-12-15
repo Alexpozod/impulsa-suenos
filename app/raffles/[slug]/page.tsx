@@ -1157,7 +1157,7 @@ text-white
       text-xs
     "
   >
-    🔒 Pago seguro mediante Flow
+    🔒 Pago seguro mediante Payku
   </div>
 
   <div

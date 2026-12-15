@@ -123,7 +123,7 @@ export default function RafflePaymentsPage() {
 
       <PageHeader
   title="💳 Payments"
-  description="Pagos y transacciones Flow"
+  description="Pagos y transacciones de Sorteos"
 />
 
       {/* KPI */}

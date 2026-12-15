@@ -28,7 +28,7 @@ const sections = [
   },
   {
     title: "Pagos",
-    description: "Flow",
+    description: "Payku e historial",
     icon: "💳",
     href: "/admin/raffles/payments"
   },
@@ -1315,7 +1315,7 @@ dashboardData && (
     <div>
 
       <label className="text-sm text-[#002314]">
-        Flow %
+        Pasarela %
       </label>
 
       <input
@@ -1614,7 +1614,7 @@ p-5
 >
 
 <p className="text-[#002314] text-sm">
-Flow
+Pasarela
 </p>
 
 <p className="text-sm">

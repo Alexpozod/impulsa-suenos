@@ -10,8 +10,7 @@ from "@supabase/supabase-js"
 
 import { requireRaffleAdmin } from "@/lib/raffles/auth/requireRaffleAdmin"
 import { createPaykuPayment } from "@/lib/raffles/payku/transaction"
-import { createFlowPayment }
-from "@/lib/raffles/flow/createFlowPayment"
+
 
 import { trackEvent }
 from "@/lib/raffles/analytics/trackEvent"
@@ -106,8 +105,9 @@ const schema = z.object({
   utm_term:
     z.string().optional(),
 
-    commercialCode:
-z.string().optional()
+  expectedTotal: z.number().int().nonnegative().optional(),
+  expectedTickets: z.number().int().positive().optional(),
+  commercialCode: z.string().trim().toUpperCase().optional()
 
 })
 
@@ -147,7 +147,7 @@ export async function POST(
     const production = process.env.VERCEL_ENV === "production"
     const pilot = req.headers.get("x-raffles-pilot") === "payku"
     if (pilot) {
-      if (!production || configuredProvider !== "payku-admin") {
+      if (!production || configuredProvider !== "payku") {
         return NextResponse.json({ error: "pilot_disabled" }, { status: 403 })
       }
       const token = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1]
@@ -160,10 +160,10 @@ export async function POST(
         return NextResponse.json({ error: "raffle_admin_required" }, { status: 403 })
       }
     }
-    const usePayku = production
-      ? pilot || configuredProvider === "payku"
-      : configuredProvider === "payku-sandbox"
-    const provider = usePayku ? "payku" : "flow"
+    if (configuredProvider !== (production ? "payku" : "payku-sandbox")) {
+      return NextResponse.json({ error: "gateway_unavailable" }, { status: 503 })
+    }
+    const provider = "payku"
 
     /* =========================================
        CLEANUP EXPIRED RESERVATIONS
@@ -216,18 +216,6 @@ export async function POST(
   commercialCode
 
 } = parsed.data
-
-console.log(
-
-  "COMMERCIAL INPUT",
-
-  {
-
-    commercialCode
-
-  }
-
-)
 
 /* =========================================
    BLOCK TEMP EMAILS
@@ -387,6 +375,11 @@ await processQuote({
 const totalCLP =
   quote.total
 
+    if ((commercialCode && !quote.coupon && !quote.affiliate && !quote.referral) ||
+        (parsed.data.expectedTotal != null && parsed.data.expectedTotal !== totalCLP) ||
+        (parsed.data.expectedTickets != null && parsed.data.expectedTickets !== quote.finalQuantity)) {
+      return NextResponse.json({ error: "quote_changed" }, { status: 409 })
+    }
     if (pilot && (quantity !== 1 || !Number.isSafeInteger(totalCLP) || totalCLP <= 0 || totalCLP > 1500)) {
       return NextResponse.json({ error: "pilot_amount_limit" }, { status: 422 })
     }
@@ -500,7 +493,10 @@ commercialRuleSource:
         .select()
         .single()
 
-    if (orderError || !order) {
+    if (orderError?.message === "coupon_unavailable") {
+    return NextResponse.json({ error: "coupon_unavailable" }, { status: 409 })
+  }
+  if (orderError || !order) {
 
   console.error(
     "ORDER INSERT ERROR",
@@ -566,9 +562,9 @@ quote.finalQuantity
 
     const input = { orderId: order.id, amount: totalCLP, email: buyer_email, subject: `Compra tickets ${raffle.title}` }
     let pilotFailure: string | undefined
-    let checkout: { token?: string, url?: string, flowOrder?: string | number, rates?: Record<string, number> } | undefined
+    let checkout: Awaited<ReturnType<typeof createPaykuPayment>> | undefined
     try {
-      checkout = provider === "payku" ? await createPaykuPayment({ ...input, reservedUntil }) : await createFlowPayment(input)
+      checkout = await createPaykuPayment({ ...input, reservedUntil })
     } catch (err) {
       const reason = provider === "payku" && err instanceof Error
         ? (/^payku_[a-zA-Z0-9_]{1,100}$/.test(err.message) ? err.message :
@@ -614,16 +610,7 @@ quote.finalQuantity
       amount_clp:
         totalCLP,
 
-      metadata: provider === "payku" ? { payku_rates: checkout.rates } : {
-
-  flow_payment_url:
-    checkout.url,
-
-  flow_order:
-    checkout.flowOrder
-
-}
-
+      metadata: { payku_rates: checkout.rates }
     })
     .select()
     .single()
@@ -774,15 +761,9 @@ if (commercialCode) {
   order_id:
     order.id,
 
-  redirect_url: provider === "payku" ? checkout.url : `${checkout.url}?token=${encodeURIComponent(checkout.token)}`,
-  url:
-    checkout.url,
-
-  token:
-    checkout.token,
-
-  flowOrder:
-    checkout.flowOrder
+  redirect_url: checkout.url,
+  url: checkout.url,
+  provider
 
 })
 

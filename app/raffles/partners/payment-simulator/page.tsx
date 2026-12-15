@@ -1,5 +1,6 @@
 "use client";
 
+import { calculateCommercialNet } from "@/lib/raffles/commercial/calculateCommercialNet"
 import { useMemo, useState } from "react";
 
 export default function PaymentSimulatorPage() {
@@ -10,6 +11,7 @@ export default function PaymentSimulatorPage() {
 const [commission, setCommission] =
   useState(10);
 
+const [gatewayRate, setGatewayRate] = useState(2.79);
 const [documentType, setDocumentType] =
   useState<"boleta" | "factura">(
     "boleta"
@@ -29,32 +31,13 @@ const formatMoney = (value: number) =>
 
   const VAT_RATE = 0.19;
 
-  const FLOW_PERCENT = 0.0319;
 
-  const FLOW_VAT = 1.19;
 
   // Retención vigente 2026
   const HONORARIOS_RETENTION = 0.1375;
 
-  // Comisión Flow (sobre la venta bruta)
-
-const flowCommission =
-  sales *
-  FLOW_PERCENT *
-  FLOW_VAT;
-
-// IVA contenido en la venta BRUTA
-
-const saleVat =
-  sales -
-  (sales / 1.19);
-
-// Base comisionable
-
-const commissionBase =
-  sales -
-  flowCommission -
-  saleVat;
+  const { gatewayTotalFee: gatewayCommission, vatAmount: saleVat, netCommercialAmount: commissionBase } =
+    calculateCommercialNet({ grossAmount: sales, vatPercent: VAT_RATE * 100, gatewayPercent: gatewayRate });
 
 // Comisión afiliado
 
@@ -98,7 +81,7 @@ const invoiceTotal =
 
   affiliateCommission,
 
-  flowCommission,
+  gatewayCommission,
 
   paymentBase,
 
@@ -116,7 +99,8 @@ const invoiceTotal =
 
 }, [
   sales,
-  commission
+  commission,
+  gatewayRate
 ]);
 
   return (
@@ -134,6 +118,14 @@ const invoiceTotal =
           Ingresa tus datos para estimar cuánto recibirás.
         </p>
 
+        <label className="block text-sm font-medium mb-4">
+          Medio de pago para la estimación
+          <select className="w-full rounded-lg border px-3 py-2 mt-2" value={gatewayRate}
+            onChange={e => setGatewayRate(Number(e.target.value))}>
+            <option value={2.79}>Webpay Plus (2,79% + IVA)</option>
+            <option value={1.79}>Etpay, MACH, Fintoc o Paga con tu banco (1,79% + IVA)</option>
+          </select>
+        </label>
         <div className="grid md:grid-cols-3 gap-4">
 
           <div>
@@ -238,11 +230,11 @@ const invoiceTotal =
       
       <tr className="border-b">
             <td className="px-4 py-3">
-                Comisión pasarela de pago (3,19% + IVA)
+                Comisión Payku ({gatewayRate.toLocaleString("es-CL")}% + IVA)
             </td>
 
             <td className="text-right px-4 py-3 text-red-600">
-                -{formatMoney(simulation.flowCommission)}
+                -{formatMoney(simulation.gatewayCommission)}
             </td>
             </tr>
 

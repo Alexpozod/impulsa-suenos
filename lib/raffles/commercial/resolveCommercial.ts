@@ -109,7 +109,7 @@ export async function resolveCommercial(
   const coupon =
     await resolveCoupon(
       code,
-      input.subtotal
+      input.subtotal, input.raffleId, input.quantity
     )
 
   if (coupon?.found) {

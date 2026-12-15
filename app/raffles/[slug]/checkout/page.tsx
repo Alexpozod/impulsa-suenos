@@ -1,7 +1,7 @@
 "use client"
 
 import {
-  useEffect,
+  useEffect, useRef,
   useState
 } from "react"
 
@@ -74,6 +74,7 @@ const [marketingConsent, setMarketingConsent] =
   const [quote, setQuote] =
   useState<any>(null)
 
+const quoteSequence = useRef(0)
 const [loadingQuote, setLoadingQuote] =
   useState(false)
 
@@ -103,6 +104,7 @@ loadPackQuotes()
 ])
 
 async function loadQuote() {
+  const seq = ++quoteSequence.current
 
   if (!raffle?.id) {
 
@@ -113,25 +115,7 @@ async function loadQuote() {
   try {
 
   setLoadingQuote(true)
-
-  console.log("LOAD QUOTE", {
-
-    commercialCode,
-
-    search:
-      window.location.search,
-
-    localStorage:
-      localStorage.getItem(
-        "raffle_commercial"
-      ),
-
-    sessionStorage:
-      sessionStorage.getItem(
-        "raffle_commercial"
-      )
-
-  })
+  setQuote(null)
 
   const res =
   await fetch(
@@ -164,6 +148,7 @@ async function loadQuote() {
 
   )
 
+    if (seq !== quoteSequence.current) return
     if (!res.ok) {
 
       setQuote(null)
@@ -175,21 +160,19 @@ async function loadQuote() {
     const json =
       await res.json()
 
-    setQuote(json)
+    if (seq === quoteSequence.current) setQuote(json)
 
   }
 
   catch (error) {
 
-    console.error(error)
-
-    setQuote(null)
+    if (seq === quoteSequence.current) setQuote(null)
 
   }
 
   finally {
 
-    setLoadingQuote(false)
+    if (seq === quoteSequence.current) setLoadingQuote(false)
 
   }
 
@@ -441,7 +424,7 @@ useEffect(() => {
 
 async function buyTickets() {
 
-    console.log("BOTON PRESIONADO")
+  if (processing || loadingQuote || !quote || quote.requestedQuantity !== quantity) return
 
   if (!raffle?.id) {
     return
@@ -548,6 +531,8 @@ try {
 
   quantity,
 
+  expectedTotal: quote.total,
+  expectedTickets: quote.finalQuantity,
   buyer_name:
     buyerName,
 
@@ -575,6 +560,11 @@ commercialCode
   const json =
   await res.json()
 
+  if (json?.error === "coupon_unavailable" || json?.error === "quote_changed") {
+    alert("El código no está disponible para esta compra o el total cambió. Revisa el resumen antes de continuar.")
+    await loadQuote()
+    return
+  }
   if (paykuPilot && json?.error === "pilot_amount_limit") {
     alert("La prueba de Payku permite una participación de hasta $1.500. Verifica el cupón.")
     return
@@ -732,7 +722,7 @@ if (!res.ok) {
       text-[#002314]
     "
   >
-    {paykuPilot ? "Prueba de administrador · Cobro real con Payku" : "🔒 Pago seguro"}
+    {paykuPilot ? "Prueba de administrador · Cobro real con Payku" : "🔒 Pago seguro con Payku"}
 
   </div>
 
@@ -1482,7 +1472,7 @@ quantity
   onClick={buyTickets}
   disabled={
 
-processing ||
+processing || loadingQuote || !quote || quote.requestedQuantity !== quantity ||
 
 !buyerName.trim() ||
 
@@ -1516,7 +1506,7 @@ text-white
   {
   processing
     ? "Conectando con la pasarela..."
-    : "Continuar al pago"
+    : "Continuar a Payku"
 }
 
 </button>

@@ -64,7 +64,7 @@ const coupon =
   commercial.type === "coupon"
     ? commercial.metadata
     : affiliate?.found
-      ? await resolveCoupon(affiliate.affiliateCode, context.subtotal)
+      ? await resolveCoupon(affiliate.affiliateCode, context.subtotal, context.raffleId, context.quantity)
       : null
 
   const hasCommercialRule =
