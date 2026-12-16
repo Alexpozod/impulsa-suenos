@@ -91,7 +91,7 @@ const [activeMedia, setActiveMedia] =
   useState(0)
 
 const [packQuotes, setPackQuotes] =
-  useState<any[]>([])
+  useState<any[] | null>(null)
 
   useEffect(() => {
 
@@ -856,7 +856,7 @@ const active =
   selectedQty === value
 
 const pack =
-  packQuotes.find(
+  packQuotes?.find(
     (p:any)=>
       p.requestedQuantity === value
   )
@@ -922,17 +922,13 @@ text-xs
 mt-1
 
 ${
-active
-
-? "text-[#002314]"
-
-: "text-[#002314]"
+active ? "text-white" : "text-[#002314]"
 
 }
 `}
 >
 
-{value} participación{value>1?"es":""}
+{value} {value === 1 ? "participación" : "participaciones"}
 
 </div>
 
@@ -947,11 +943,7 @@ line-through
 mt-2
 
 ${
-active
-
-? "text-[#002314]"
-
-: "text-[#002314]"
+active ? "text-white" : "text-[#002314]"
 
 }
 `}
@@ -977,11 +969,7 @@ text-[11px]
 font-semibold
 
 ${
-active
-
-? "text-emerald-800"
-
-: "text-emerald-800"
+active ? "text-white" : "text-emerald-800"
 
 }
 `}
@@ -1005,9 +993,9 @@ font-black
 "
 >
 
-$
-
-{total.toLocaleString("es-CL")}
+{pack?.total != null
+  ? "$" + total.toLocaleString("es-CL")
+  : <span className="text-sm">{packQuotes === null ? "Calculando…" : "Precio no disponible"}</span>}
 
 </div>
 

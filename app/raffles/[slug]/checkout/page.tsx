@@ -84,11 +84,12 @@ const [marketingConsent, setMarketingConsent] =
   useState<any>(null)
 
 const quoteSequence = useRef(0)
+const optionsSequence = useRef(0)
 const [loadingQuote, setLoadingQuote] =
   useState(false)
 
   const [packQuotes, setPackQuotes] =
-useState<any[]>([])
+useState<any[] | null>(null)
 
 useEffect(() => {
 
@@ -195,6 +196,8 @@ async function loadPackQuotes() {
 
   }
 
+  const request = ++optionsSequence.current
+  setPackQuotes(null)
   try {
 
     const res =
@@ -227,7 +230,7 @@ async function loadPackQuotes() {
 
     if (!res.ok) {
 
-      setPackQuotes([])
+      if (request === optionsSequence.current) setPackQuotes([])
 
       return
 
@@ -237,7 +240,7 @@ async function loadPackQuotes() {
       await res.json()
 
 
-    setPackQuotes(
+    if (request === optionsSequence.current) setPackQuotes(
       json.packs ?? []
     )
 
@@ -247,7 +250,7 @@ async function loadPackQuotes() {
 
     console.error(error)
 
-    setPackQuotes([])
+    if (request === optionsSequence.current) setPackQuotes([])
 
   }
 
@@ -713,7 +716,7 @@ if (!res.ok) {
 
                   const pack =
 
-                  packQuotes.find(
+                  packQuotes?.find(
 
                   (p:any)=>
 
@@ -762,16 +765,12 @@ if (!res.ok) {
                   text-xs
                   mt-0.5
                   ${
-                  active
-
-                  ? "text-[#002314]"
-
-                  : "text-[#002314]"
+                  active ? "text-white" : "text-[#002314]"
                   }
                   `}
                   >
 
-                  {value} participación{value>1?"es":""}
+                  {value} {value === 1 ? "participación" : "participaciones"}
 
                   </div>
 
@@ -785,11 +784,7 @@ if (!res.ok) {
                   line-through
                   mt-1
                   ${
-                  active
-
-                  ? "text-[#002314]"
-
-                  : "text-[#002314]"
+                  active ? "text-white" : "text-[#002314]"
                   }
                   `}
                   >
@@ -813,11 +808,7 @@ if (!res.ok) {
                   text-[11px]
                   font-semibold
                   ${
-                  active
-
-                  ? "text-emerald-800"
-
-                  : "text-emerald-800"
+                  active ? "text-white" : "text-emerald-800"
                   }
                   `}
                   >
@@ -840,9 +831,9 @@ if (!res.ok) {
                   "
                   >
 
-                  $
-
-                  {total.toLocaleString("es-CL")}
+                  {pack?.total != null
+  ? "$" + total.toLocaleString("es-CL")
+  : <span className="text-sm">{packQuotes === null ? "Calculando…" : "Precio no disponible"}</span>}
 
                   </div>
 
@@ -1306,21 +1297,13 @@ Total
 
 </span>
 
-<span className="text-[#7048E8]">
-
-$
-
-{Number(
-
-quote?.total ??
-
-Number(
-raffle.ticket_price_clp
-) *
-quantity
-
-).toLocaleString("es-CL")}
-
+<span aria-live="polite" className="text-[#7048E8]">
+  {quote?.requestedQuantity === quantity && quote.total != null
+    ? "$" + Number(quote.total).toLocaleString("es-CL")
+    : loadingQuote || !quoteSequence.current
+      ? <span className="text-base">Calculando…</span>
+      : <button type="button" onClick={() => { loadQuote(); loadPackQuotes() }}
+          className="text-base underline">Reintentar cálculo</button>}
 </span>
 
 </div>
