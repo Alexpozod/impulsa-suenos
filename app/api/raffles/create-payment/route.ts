@@ -1,3 +1,4 @@
+import {cookieName,seal,readPayment,pendingNotice} from "@/lib/raffles/payku/pending"
 import {recoveryPrice} from "@/lib/raffles/recovery/pricing"
 import { createHash } from "node:crypto"
 import { NextResponse }
@@ -304,34 +305,18 @@ if (
        EXISTING PENDING ORDER
     ========================================= */
 
-    const { data: existingOrder } =
-      await supabase
-        .schema("raffles")
-        .from("orders")
-        .select("id")
-        .eq("raffle_id", raffle_id)
-        .eq("buyer_email", buyer_email)
-        .eq("status", "pending")
-        .gte(
-          "created_at",
-          new Date(
-            Date.now() - 15 * 60 * 1000
-          ).toISOString()
-        )
-        .maybeSingle()
-
-    if (existingOrder) {
-
-      return NextResponse.json(
-        {
-          error:
-            "pending_order_exists"
-        },
-        {
-          status: 409
-        }
-      )
+    const secret=process.env.SUPABASE_SERVICE_ROLE_KEY!
+    const saved=readPayment(req,raffle_id,secret,production)
+    const pendingOrder=async()=>{
+      const {data,error}=await supabase.schema("raffles").from("orders")
+        .select("id,created_at").eq("raffle_id",raffle_id).eq("buyer_email",buyer_email)
+        .eq("status","pending").gte("created_at",new Date(Date.now()-900000).toISOString())
+        .order("created_at",{ascending:false}).limit(1).maybeSingle()
+      if(error)throw error
+      return data
     }
+    const existingOrder=await pendingOrder()
+    if(existingOrder)return NextResponse.json(pendingNotice(existingOrder,saved),{status:409})
 
     /* =========================================
 QUOTE ENGINE
@@ -499,6 +484,9 @@ commercialRuleSource:
         .select()
         .single()
 
+    if (orderError?.message==="pending_order_exists"){
+      return NextResponse.json(pendingNotice(await pendingOrder(),saved),{status:409})
+    }
     if (orderError?.message === "recovery_unavailable") return NextResponse.json({error:"quote_changed"},{status:409})
     if (orderError?.message === "coupon_unavailable") {
     return NextResponse.json({ error: "coupon_unavailable" }, { status: 409 })
@@ -714,7 +702,7 @@ if (paymentError || !payment) {
 
     })
 
-    return NextResponse.json({
+    const checkoutResponse=NextResponse.json({
 
   payment_id:
     payment?.id,
@@ -725,8 +713,16 @@ if (paymentError || !payment) {
   redirect_url: checkout.url,
   url: checkout.url,
   provider
-
 })
+    // A browser may only resume the URL returned for its own original payment.
+    const until=Date.parse(reservedUntil)
+    if(!pilot && Number.isFinite(until)){
+      const token=seal({id:order.id,raffle:raffle_id,url:checkout.url,until,amount:totalCLP,qty:quote.finalQuantity},secret)
+      if(token.length<3800) checkoutResponse.cookies.set(cookieName(raffle_id),token,{
+        httpOnly:true,secure:true,sameSite:"lax",path:"/api/raffles/create-payment",expires:new Date(until)
+      })
+    }
+    return checkoutResponse
 
 
    } catch (error: any) {

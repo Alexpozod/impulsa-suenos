@@ -1,5 +1,6 @@
 "use client"
 
+import PendingCheckout, {type PendingInfo} from "@/app/components/raffles/public/PendingCheckout"
 import CartReminder from "@/app/components/raffles/public/CartReminder"
 import {checkoutAttribution} from "@/lib/raffles/analytics/attribution"
 import {
@@ -61,6 +62,8 @@ useSearchParams()
     const [buyerRut, setBuyerRut] =
 useState("")
 
+const [pending,setPending]=useState<PendingInfo|null>(null)
+useEffect(()=>{setPending(null)},[buyerEmail,raffle?.id])
 const [resume,setResume]=useState("")
 const recoveryHeaders:Record<string,string>=resume&&!paykuPilot?{"x-raffles-recovery":resume}:{}
 const [commercialCode, setCommercialCode] =
@@ -613,9 +616,7 @@ if (!res.ok) {
     "pending_order_exists"
   ) {
 
-    alert(
-      "Ya tienes una compra pendiente asociada a este correo."
-    )
+    setPending({...json,until:Date.now()+(json.seconds||900)*1000})
 
     return
   }
@@ -1489,7 +1490,7 @@ quantity
 
   </label>
 
-<button
+{pending?<PendingCheckout info={pending} raffle={raffle.id} email={buyerEmail} expired={()=>setPending(null)}/>:<button
   type="button"
   onClick={buyTickets}
   disabled={
@@ -1531,7 +1532,7 @@ text-white
     : "Continuar a Payku"
 }
 
-</button>
+</button>}
 
 </div>
 
