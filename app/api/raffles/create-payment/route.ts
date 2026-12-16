@@ -1,6 +1,6 @@
 import {cookieName,seal,readPayment,pendingNotice} from "@/lib/raffles/payku/pending"
 import {recoveryPrice} from "@/lib/raffles/recovery/pricing"
-import { createHash } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { NextResponse }
 from "next/server"
 
@@ -118,6 +118,7 @@ export async function POST(
   req: Request
 ) {
 
+  const requestId = randomUUID()
   try {
 
     /* =========================================
@@ -138,7 +139,7 @@ export async function POST(
       .rpc("claim_checkout_request", { p_ip_hash: ipHash })
 
     if (limiterError || allowed === null) {
-      console.error("raffles_checkout_throttle_failed", limiterError?.code)
+      console.error("raffles_checkout_throttle_failed", requestId)
       return NextResponse.json({ error: "server_error" }, { status: 503 })
     }
 
@@ -493,10 +494,7 @@ commercialRuleSource:
   }
   if (orderError || !order) {
 
-  console.error(
-    "ORDER INSERT ERROR",
-    orderError
-  )
+  console.error("raffles_checkout_order_insert", requestId)
 
   return NextResponse.json(
     {
@@ -533,10 +531,7 @@ quote.finalQuantity
   reservedUntil = reservations[0].reservedUntil
 } catch (reservationError) {
 
-  console.error(
-    "RESERVATION ERROR",
-    reservationError
-  )
+  console.error("raffles_checkout_reservation", requestId)
 
   await supabase
     .schema("raffles")
@@ -565,7 +560,7 @@ quote.finalQuantity
         ? (/^payku_[a-zA-Z0-9_]{1,100}$/.test(err.message) ? err.message :
           err.name === "TimeoutError" ? "payku_timeout" : "payku_transport")
         : "creation_failed"
-      console.error("raffles_payment_creation_failed", provider, reason)
+      console.error("raffles_payment_creation_failed", requestId)
       if (pilot) pilotFailure = reason
     }
     if (!checkout?.token || !checkout.url) {
@@ -612,10 +607,7 @@ quote.finalQuantity
 
 if (paymentError || !payment) {
 
-  console.error(
-    "PAYMENT INSERT ERROR",
-    paymentError
-  )
+  console.error("raffles_checkout_payment_insert", requestId)
 
   await releaseOrderReservations(
     order.id
@@ -725,12 +717,8 @@ if (paymentError || !payment) {
     return checkoutResponse
 
 
-   } catch (error: any) {
-
-    console.error(
-      "create-payment error",
-      error
-    )
+   } catch {
+    console.error("raffles_checkout_failed", requestId)
 
     return NextResponse.json(
       { error: "server_error" },
