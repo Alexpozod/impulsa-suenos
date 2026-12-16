@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel } from "@/lib/raffles/admin/paymentLabels"
+
 const choices = [
   ["sales","Ventas reales"],
   ["all","Historial completo"],
@@ -21,10 +23,10 @@ function FirstSale({sale,count}:{sale:any,count:number}){
     <summary className="cursor-pointer font-semibold">
       Primera venta · {sale.title} · {clp(sale.amount)} · {pending.length?"Revisar":"7 de 7 controles internos correctos"}
     </summary>
-    <p className="my-3">Pasarela {sale.provider} · Descuento {sale.discount==null?"—":clp(sale.discount)} · Tickets {sale.issued} de {sale.expected??"—"}</p>
+    <p className="my-3">Pasarela {paymentProviderLabel(sale.provider)} · Descuento {sale.discount==null?"—":clp(sale.discount)} · Tickets {sale.issued} de {sale.expected??"—"}</p>
     <ul className="grid gap-2 sm:grid-cols-2">{checks.map(([key,label])=>
       <li key={key}>{label} · <b className={sale.checks?.[key]===true?"text-[#002314]":"text-amber-900"}>{sale.checks?.[key]===true?"Correcto":"Revisar"}</b></li>)}</ul>
-    <p className="my-3">Pasarela {sale.fee==null?"—":clp(sale.fee)} · Afiliado {clp(sale.commission)} · Neto del organizador {sale.net==null?"—":clp(sale.net)}</p>
+    <p className="my-3">Comisión de pasarela {sale.fee==null?"—":clp(sale.fee)} · Afiliado {clp(sale.commission)} · Neto del organizador {sale.net==null?"—":clp(sale.net)}</p>
     <p className="mb-2">La revisión compara los registros internos. El abono bancario se verifica con la liquidación de la pasarela.</p>
     <a className="font-bold underline" href={"/admin/raffles/orders/"+sale.order}>Revisar orden</a>
   </details>

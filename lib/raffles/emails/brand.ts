@@ -26,8 +26,8 @@ ${content}
 }
 type Ticket={ticket_code:string}
 type Resource={title:string,description:string,downloadUrl:string,expiresInDays:number}
-export function participation(title:string,tickets:Ticket[],resources:Resource[],gift?:{buyerName:string,campaignName?:string|null,reason?:string|null}){
- const heading=gift?"Participaciones de cortesía":"¡Tu pago está confirmado!"
+export function participation(title:string,tickets:Ticket[],resources:Resource[],gift?:{buyerName:string,campaignName?:string|null,reason?:string|null},provider?:"payku"){
+ const heading=gift?"Participaciones de cortesía":provider==="payku"?"¡Tu pago con Payku está confirmado!":"¡Tu pago está confirmado!"
  const subtitle=gift?"Estas participaciones son gratuitas. No necesitas realizar ningún pago.":"Guarda este correo como comprobante de compra y asignación de participaciones."
  const lines=gift?[gift.buyerName&&"Hola, "+gift.buyerName,gift.campaignName&&"Promoción · "+gift.campaignName,gift.reason].filter(Boolean):[]
  const codes=tickets.map(t=>t.ticket_code)

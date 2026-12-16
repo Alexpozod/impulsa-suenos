@@ -37,6 +37,7 @@ export async function sendNotifications(
     if (!context.order.buyer_email || !context.tickets?.length) throw new Error("payku_ticket_email_failed")
     const digitalResources = await getResourcesForQuantity(context.order.quantity)
     await sendTicketsEmail({
+      provider: "payku",
       idempotencyKey: "raffles-payku-" + context.order.id,
       email: context.order.buyer_email,
       raffleTitle: context.raffle.title || "Sorteo",

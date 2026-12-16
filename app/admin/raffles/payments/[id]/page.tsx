@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel } from "@/lib/raffles/admin/paymentLabels"
+
 import {
   useEffect,
   useState
@@ -141,7 +143,7 @@ export default function PaymentDetailPage() {
             font-bold
           "
         >
-          💳 Payment Detail
+          💳 Detalle del pago
         </h1>
 
         <p className="text-[#002314] mt-2">
@@ -168,7 +170,7 @@ export default function PaymentDetailPage() {
         />
 
         <Card
-          title="Fee"
+          title="Comisión"
           value={`$${Number(
             payment.provider_fee
           ).toLocaleString()}`}
@@ -183,27 +185,27 @@ export default function PaymentDetailPage() {
 
       {/* PAGO */}
 
-      <Section title="Información Pago">
+      <Section title="Información del pago">
 
         <Info
-          label="Payment ID"
+          label="ID del pago"
           value={payment.id}
         />
 
         <Info
-          label="Provider"
-          value={payment.provider}
+          label="Pasarela"
+          value={paymentProviderLabel(payment.provider)}
         />
 
         <Info
-          label="Provider ID"
+          label="ID en la pasarela"
           value={
             payment.provider_payment_id
           }
         />
 
         <Info
-          label="Status"
+          label="Estado"
           value={payment.status}
         />
 
@@ -264,7 +266,7 @@ export default function PaymentDetailPage() {
       <Section title="Orden">
 
         <Info
-          label="Order ID"
+          label="ID de la orden"
           value={
             payment.order_id
           }

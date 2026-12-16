@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel, movementDirection } from "@/lib/raffles/admin/paymentLabels"
+
 import {
   useEffect,
   useState
@@ -282,7 +284,7 @@ export default function OrderDetailPage() {
       <Section title="Orden">
 
         <Info
-          label="Order ID"
+          label="ID de la orden"
           value={order.id}
         />
 
@@ -520,17 +522,17 @@ export default function OrderDetailPage() {
                   >
 
                     <Info
-                      label="Payment ID"
+                      label="ID del pago"
                       value={payment.id}
                     />
 
                     <Info
-                      label="Provider"
-                      value={payment.provider}
+                      label="Pasarela"
+                      value={paymentProviderLabel(payment.provider)}
                     />
 
                     <Info
-                      label="Provider ID"
+                      label="ID en la pasarela"
                       value={
                         payment.provider_payment_id
                       }
@@ -551,7 +553,7 @@ export default function OrderDetailPage() {
                     />
 
                     <Info
-                      label="Fee provider"
+                      label="Comisión de la pasarela"
                       value={
                         `$${Number(
                           payment.provider_fee || 0
@@ -741,7 +743,7 @@ export default function OrderDetailPage() {
                   </th>
 
                   <th className="p-3">
-                    Flujo
+                    Movimiento
                   </th>
 
                   <th className="p-3">
@@ -782,7 +784,7 @@ export default function OrderDetailPage() {
                       </td>
 
                       <td className="p-3">
-                        {movement.flow_type}
+                        {movementDirection(movement.flow_type)}
                       </td>
 
                       <td className="p-3">

@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel } from "@/lib/raffles/admin/paymentLabels"
+
 import {
   useEffect,
   useState
@@ -123,8 +125,8 @@ export default function RafflePaymentsPage() {
     <div className="space-y-5">
 
       <PageHeader
-  title="💳 Payments"
-  description="Pagos y transacciones de Sorteos"
+  title="💳 Pagos"
+  description="Nuevas compras con Payku. Cada pago conserva la pasarela que lo procesó."
 />
 
       <label>Mostrar <select className="rounded-xl border p-2" value={scope} onChange={e=>{setPage(1); setScope(e.target.value)}}>
@@ -145,14 +147,14 @@ xl:grid-cols-4
       >
 
                 <MetricCard
-          title="Payments"
+          title="Pagos"
           value={
             stats.totalPayments
           }
         />
 
         <MetricCard
-          title="Revenue"
+          title="Ingresos"
           value={
             `$${Number(
               stats.approvedRevenue || 0
@@ -161,14 +163,14 @@ xl:grid-cols-4
         />
 
         <MetricCard
-          title="Approved"
+          title="Aprobados"
           value={
             stats.approvedPayments
           }
         />
 
         <MetricCard
-          title="Failed"
+          title="Fallidos"
           value={
             stats.failedPayments
           }
@@ -224,11 +226,11 @@ xl:grid-cols-4
             </option>
 
                         <option value="approved">
-              Approved
+              Aprobados
             </option>
 
             <option value="failed">
-              Failed
+              Fallidos
             </option>
 
             <option value="refunded">
@@ -282,7 +284,7 @@ xl:grid-cols-4
                 </th>
 
                 <th className="p-4">
-                  Provider
+                  Pasarela
                 </th>
 
                 <th className="p-4">
@@ -290,7 +292,7 @@ xl:grid-cols-4
                 </th>
 
                 <th className="p-4">
-                  Fee
+                  Comisión
                 </th>
 
                 <th className="p-4">
@@ -408,7 +410,7 @@ xl:grid-cols-4
         font-medium
       "
     >
-      {payment.provider}
+      {paymentProviderLabel(payment.provider)}
     </span>
 
     <p className="text-xs text-[#002314]">

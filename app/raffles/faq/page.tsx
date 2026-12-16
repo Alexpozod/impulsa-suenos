@@ -10,12 +10,16 @@ export default function RafflesFAQPage() {
       a: "Estás adquiriendo un producto digital. Dependiendo de la promoción vigente, tu compra puede incluir una o más participaciones asociadas a un sorteo o iniciativa publicada en la plataforma."
     },
     {
+      q: "¿Cómo realizo el pago?",
+      a: <>Elige tu pack y revisa el total con los descuentos aplicados. Al seleccionar «Continuar a Payku» podrás elegir uno de los medios de pago disponibles. Si ya ves un cargo, consulta <a className="underline" href="/raffles/my-tickets">Mis Participaciones</a> antes de volver a pagar.</>
+    },
+    {
       q: "¿Cómo obtengo mis participaciones?",
       a: "Las participaciones son asignadas automáticamente una vez que el pago es confirmado correctamente. El detalle queda registrado dentro de nuestros sistemas."
     },
     {
       q: "¿Dónde puedo ver mis participaciones?",
-      a: "Puedes consultar todas tus participaciones utilizando el mismo correo electrónico registrado durante la compra desde la sección 'Mis Participaciones'."
+      a: <>En <a className="underline" href="/raffles/my-tickets">Mis Participaciones</a>, ingresa el mismo correo que usaste en la compra.</>
     },
     {
       q: "¿Recibiré una confirmación de mi compra?",
@@ -139,9 +143,9 @@ export default function RafflesFAQPage() {
           </h3>
 
           <p className="text-[#002314] leading-relaxed">
-            Te recomendamos revisar nuestros Términos y Condiciones,
-            Bases Generales o contactarnos mediante los canales oficiales
-            publicados en la plataforma.
+            Consulta los <a className="underline" href="/raffles/terminos">Términos y Condiciones</a> y las{" "}
+            <a className="underline" href="/raffles/bases">Bases Generales</a> o{" "}
+            <a className="underline" href="mailto:contacto@impulsasuenos.com">escríbenos</a>.
           </p>
 
         </div>

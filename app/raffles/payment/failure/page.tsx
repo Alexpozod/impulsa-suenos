@@ -33,40 +33,12 @@ export default function FailurePage() {
     mb-8
   "
 >
-  Tu pago fue cancelado o rechazado por el
-  proveedor de pago.
-
-  No te preocupes: no se asignaron tickets a
-  esta compra y puedes intentarlo nuevamente
-  cuando lo desees.
+  Si Payku rechazó el pago o cancelaste la operación, puedes volver a intentarlo.
+  Si ya ves un cargo, revisa tus participaciones antes de pagar de nuevo.
 </p>
 
-<div
-  className="
-    bg-[#FAF9F5]
-    border
-    border-[#002314]/20
-    rounded-2xl
-    p-5
-    mb-8
-    text-left
-    space-y-2
-  "
->
-
-  <div>
-    ❌ Pago no confirmado
-  </div>
-
-  <div>
-    🎟️ No se asignaron tickets
-  </div>
-
-  <div>
-    🔄 Puedes volver a intentarlo en cualquier momento
-  </div>
-
-</div>
+<a className="mb-4 block rounded-xl border border-[#002314] p-3 font-bold"
+   href="/raffles/my-tickets">Consultar mis participaciones</a>
 
         <button
           onClick={() => router.push("/raffles")}

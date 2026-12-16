@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel } from "@/lib/raffles/admin/paymentLabels"
+
 import {
   useEffect,
   useState
@@ -221,7 +223,7 @@ export default function TicketDetailPage() {
       <Section title="Orden">
 
         <Info
-          label="Order ID"
+          label="ID de la orden"
           value={ticket.order_id}
         />
 
@@ -313,17 +315,17 @@ export default function TicketDetailPage() {
         <Section title="Pago">
 
           <Info
-            label="Payment ID"
+            label="ID del pago"
             value={ticket.payment_id}
           />
 
           <Info
-            label="Provider"
-            value={payment?.provider}
+            label="Pasarela"
+            value={paymentProviderLabel(payment?.provider)}
           />
 
           <Info
-            label="Provider Payment ID"
+            label="ID en la pasarela"
             value={
               payment
                 ?.provider_payment_id

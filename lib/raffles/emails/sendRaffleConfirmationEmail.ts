@@ -43,34 +43,6 @@ export async function sendRaffleConfirmationEmail(
     }
 
     /* =========================================
-       LOAD PAID TICKETS
-    ========================================= */
-
-    const { data: tickets } =
-      await supabase
-        .schema("raffles")
-        .from("ticket_inventory")
-        .select(`
-          ticket_code,
-          ticket_number
-        `)
-        .eq("order_id", order_id)
-        .eq("status", "paid")
-
-    console.log(
-      "EMAIL RAFFLE",
-      {
-        to:
-          order.buyer_email,
-
-        raffle:
-          order.raffles?.title,
-
-        tickets
-      }
-    )
-
-    /* =========================================
        MARK EMAIL SENT
     ========================================= */
 

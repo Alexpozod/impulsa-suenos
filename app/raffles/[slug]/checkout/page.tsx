@@ -1391,7 +1391,7 @@ text-white
 
   {
   processing
-    ? "Conectando con la pasarela..."
+    ? "Conectando con Payku…"
     : "Continuar a Payku"
 }
 

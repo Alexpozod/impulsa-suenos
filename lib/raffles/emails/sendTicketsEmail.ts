@@ -9,6 +9,7 @@ const resend =
 
 export async function sendTicketsEmail({
 
+  provider,
   idempotencyKey,
   email,
   raffleTitle,
@@ -17,6 +18,7 @@ export async function sendTicketsEmail({
 
 }: {
 
+  provider?: "payku"
   idempotencyKey?: string
   email: string
 
@@ -48,7 +50,7 @@ export async function sendTicketsEmail({
     subject:
   `🎟️ Confirmación de participación - ${raffleTitle}`,
 
-    ...participation(raffleTitle,tickets,digitalResources)
+    ...participation(raffleTitle,tickets,digitalResources,undefined,provider)
   }, idempotencyKey ? { idempotencyKey } : undefined)
   if (idempotencyKey && (result.error || !result.data?.id)) throw new Error("payku_ticket_email_failed")
 }

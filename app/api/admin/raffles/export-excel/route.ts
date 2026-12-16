@@ -2,7 +2,7 @@ import { drawParticipants } from "@/lib/raffles/admin/drawParticipants"
 import { readExport } from "@/lib/raffles/admin/readExport"
 import crypto from "crypto"
 
-import * as XLSX from "xlsx"
+import { raffleWorkbook } from "@/lib/raffles/admin/raffleWorkbook"
 
 import { NextResponse }
 from "next/server"
@@ -276,121 +276,16 @@ if (
       total_per_order_clp:t.total_clp,coupon:t.coupon
     }))
 
-    const workbook =
-      XLSX.utils.book_new()
-
-    /* =========================================
-       METADATA SHEET
-    ========================================= */
-
-    const metadataSheet =
-      XLSX.utils.json_to_sheet([{
-
-        raffle_title:
-          raffle.title,
-
-        raffle_slug:
-          raffle.slug,
-
-        raffle_status:
-          raffle.status,
-
-        raffle_end_date:
-          raffle.end_date,
-
-        exported_at:
-          new Date().toISOString(),
-
-        export_hash:
-          exportHash,
-
-        list_sha256:draw.hash,
-        valid_tickets:
-          tickets?.length || 0
-
-      }])
-
-    XLSX.utils.book_append_sheet(
-      workbook,
-      metadataSheet,
-      "metadata"
-    )
-
-    /* =========================================
-       TICKETS SHEET
-    ========================================= */
-
-    const ticketsSheet =
-      XLSX.utils.json_to_sheet(
-        rows
-      )
-
-    XLSX.utils.book_append_sheet(
-      workbook,
-      ticketsSheet,
-      "tickets"
-    )
-
-/* =========================================
-   FINANCIAL SHEETS
-========================================= */
-
-if (
-  export_type === "financial" ||
-  export_type === "full"
-) {
-
-  const ordersSheet =
-    XLSX.utils.json_to_sheet(
-      orders
-    )
-
-  XLSX.utils.book_append_sheet(
-    workbook,
-    ordersSheet,
-    "orders"
-  )
-
-  const paymentsSheet =
-    XLSX.utils.json_to_sheet(
-      payments
-    )
-
-  XLSX.utils.book_append_sheet(
-    workbook,
-    paymentsSheet,
-    "payments"
-  )
-
-  const ledgerSheet =
-    XLSX.utils.json_to_sheet(
-      ledger
-    )
-
-  XLSX.utils.book_append_sheet(
-    workbook,
-    ledgerSheet,
-    "ledger"
-  )
-
-}
-
-    /* =========================================
-       GENERATE BUFFER
-    ========================================= */
-
-    const buffer =
-      XLSX.write(
-        workbook,
-        {
-          type: "buffer",
-          bookType: "xlsx"
-        }
-      )
-
-    /* =========================================
-       RESPONSE
-    ========================================= */
+    const buffer = await raffleWorkbook({
+      raffle_title: raffle.title,
+      raffle_slug: raffle.slug,
+      raffle_status: raffle.status,
+      raffle_end_date: raffle.end_date,
+      exported_at: exportPayload.exported_at,
+      export_hash: exportHash,
+      list_sha256: draw.hash,
+      valid_tickets: tickets.length
+    }, rows, export_type === "tickets" ? undefined : { orders, payments, ledger })
 
     return new Response(buffer, {
 

@@ -57,8 +57,8 @@ export default function RafflesHowItWorksPage() {
             </h2>
 
             <p className="text-[#002314] leading-relaxed">
-              Ingresa tus datos, acepta los términos aplicables y realiza el
-              pago utilizando los métodos habilitados por la plataforma.
+              Ingresa tus datos, revisa el total y acepta las bases y los términos.
+              Selecciona «Continuar a Payku» para elegir tu medio de pago.
             </p>
 
           </div>

@@ -1,5 +1,7 @@
 "use client"
 
+import { paymentProviderLabel, movementDirection } from "@/lib/raffles/admin/paymentLabels"
+
 import {
   useEffect,
 
@@ -200,7 +202,7 @@ export default function AdminRaffleDetailPage() {
             setTab("orders")
           }
         >
-          Orders
+          Órdenes
         </Tab>
 
         <Tab
@@ -209,7 +211,7 @@ export default function AdminRaffleDetailPage() {
             setTab("payments")
           }
         >
-          Payments
+          Pagos
         </Tab>
 
         <Tab
@@ -227,7 +229,7 @@ export default function AdminRaffleDetailPage() {
             setTab("ledger")
           }
         >
-          Ledger
+          Movimientos
         </Tab>
 
         <Tab
@@ -256,28 +258,28 @@ export default function AdminRaffleDetailPage() {
 >
 
   <MetricCard
-    title="Available"
+    title="Disponibles"
     value={
       metrics.availableTickets || 0
     }
   />
 
   <MetricCard
-    title="Reserved"
+    title="Reservados"
     value={
       metrics.reservedTickets || 0
     }
   />
 
   <MetricCard
-    title="Fraud High"
+    title="Riesgo alto"
     value={
       metrics.fraudHigh || 0
     }
   />
 
   <MetricCard
-    title="Status"
+    title="Estado"
     value={
       raffle.status || "-"
     }
@@ -382,7 +384,7 @@ export default function AdminRaffleDetailPage() {
               <tr>
 
                 <th className="p-4 text-left">
-                  Buyer
+                  Comprador
                 </th>
 
                 <th className="p-4 text-left">
@@ -394,7 +396,7 @@ export default function AdminRaffleDetailPage() {
                 </th>
 
                 <th className="p-4 text-left">
-                  Status
+                  Estado
                 </th>
 
               </tr>
@@ -479,19 +481,19 @@ export default function AdminRaffleDetailPage() {
               <tr>
 
                 <th className="p-4 text-left">
-                  Provider
+                  Pasarela
                 </th>
 
                 <th className="p-4 text-left">
-                  Amount
+                  Monto
                 </th>
 
                 <th className="p-4 text-left">
-                  Fee
+                  Comisión
                 </th>
 
                 <th className="p-4 text-left">
-                  Status
+                  Estado
                 </th>
 
               </tr>
@@ -510,7 +512,7 @@ export default function AdminRaffleDetailPage() {
                 >
 
                   <td className="p-4">
-                    {payment.provider}
+                    {paymentProviderLabel(payment.provider)}
                   </td>
 
                   <td className="p-4">
@@ -573,11 +575,11 @@ export default function AdminRaffleDetailPage() {
                 </th>
 
                 <th className="p-4 text-left">
-                  Buyer
+                  Comprador
                 </th>
 
                 <th className="p-4 text-left">
-                  Status
+                  Estado
                 </th>
 
               </tr>
@@ -641,19 +643,19 @@ export default function AdminRaffleDetailPage() {
               <tr>
 
                 <th className="p-4 text-left">
-                  Type
+                  Tipo
                 </th>
 
                 <th className="p-4 text-left">
-                  Flow
+                  Movimiento
                 </th>
 
                 <th className="p-4 text-left">
-                  Amount
+                  Monto
                 </th>
 
                 <th className="p-4 text-left">
-                  Status
+                  Estado
                 </th>
 
               </tr>
@@ -702,7 +704,7 @@ export default function AdminRaffleDetailPage() {
                             `}
                         >
 
-                            {item.flow_type}
+                            {movementDirection(item.flow_type)}
 
                         </span>
 
@@ -852,7 +854,7 @@ export default function AdminRaffleDetailPage() {
               <tr>
 
                 <th className="p-4 text-left">
-                  Buyer
+                  Comprador
                 </th>
 
                 <th className="p-4 text-left">
