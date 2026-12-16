@@ -22,11 +22,9 @@ export default function Login() {
   ========================= */
   const handlePostLoginRedirect = async () => {
 
-    console.log("LOGIN 1")
 
     const { data: { user } } = await supabase.auth.getUser()
 
-    console.log("LOGIN USER", user)
 
     if (!user) {
   window.location.href = "/raffles/login"
@@ -105,19 +103,6 @@ if (
   )
 
 }
-
-const intent = localStorage.getItem('donation_intent')
-
-    if (intent) {
-      try {
-        const parsed = JSON.parse(intent)
-        localStorage.removeItem('donation_intent')
-        window.location.href = `/campaign/${parsed.campaign_id}`
-        return
-      } catch {
-        localStorage.removeItem('donation_intent')
-      }
-    }
 
     if (role === 'admin') {
       window.location.href = "/admin"

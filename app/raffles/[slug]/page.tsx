@@ -1,5 +1,6 @@
 "use client"
 
+import { legalDocument } from "@/lib/raffles/publicSummary"
 import {
   useEffect,
   useMemo,
@@ -640,12 +641,12 @@ p-5
         text-sm
       "
     >
-      Protocolizado ante notario para este sorteo.
+      {legalDocument(raffle.legal_document_url) ? "Protocolizado ante notario para este sorteo." : "Consulta las bases generales."}
     </div>
   </div>
 
   <a
-    href={raffle.legal_document_url || "#"}
+    href={legalDocument(raffle.legal_document_url) ?? "/raffles/bases"}
     target="_blank"
     rel="noopener noreferrer"
     className="
@@ -663,7 +664,7 @@ text-white
       w-fit
     "
   >
-    Ver bases legales
+    {legalDocument(raffle.legal_document_url) ? "Ver bases legales" : "Ver bases generales"}
 </a>
 
 </div>

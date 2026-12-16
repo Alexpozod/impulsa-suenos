@@ -9,6 +9,7 @@ import Link from "next/link"
 
 export const dynamic = "force-dynamic"
 
+import { publicSummary } from "@/lib/raffles/publicSummary"
 import RafflesGrid from "@/app/components/raffles/public/RafflesGrid"
 import HowItWorks from "@/app/components/raffles/public/HowItWorks"
 import WinnersPreview from "@/app/components/raffles/public/WinnersPreview"
@@ -135,6 +136,7 @@ export default async function RafflesHomePage({searchParams}:{searchParams:Promi
 
   const featuredRaffle =
     await getFeaturedRaffle()
+  const preview = publicSummary(featuredRaffle?.short_description, featuredRaffle?.description)
 
   return (
 
@@ -159,7 +161,7 @@ export default async function RafflesHomePage({searchParams}:{searchParams:Promi
               IMPULSASUEÑOS
             </span>
 
-            <h1 className="text-5xl lg:text-7xl font-black mt-4 leading-[0.95]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black mt-4 leading-[1.05] wrap-anywhere">
 
               Hay historias que
               todavía no terminan.
@@ -219,6 +221,7 @@ export default async function RafflesHomePage({searchParams}:{searchParams:Promi
 
               <Link
                 href={`/raffles/${featuredRaffle.slug}`}
+                aria-label={`Ver más sobre ${featuredRaffle.title} y participar`}
                 className="
                   block
                   overflow-hidden
@@ -263,25 +266,18 @@ export default async function RafflesHomePage({searchParams}:{searchParams:Promi
   {featuredRaffle.title}
 </h3>
 
-                  <p
-                    className="
-                      text-[#EDE8FD]
-                      line-clamp-3
-                    "
-                  >
-                    {
-                      featuredRaffle.short_description ||
-                      featuredRaffle.description
-                    }
-                  </p>
+                  {preview && <p className="text-[#EDE8FD] wrap-anywhere">{preview}</p>}
+                  <span className="mt-2 inline-block font-bold text-[#A8C63A] underline underline-offset-4">
+                    Ver más<span className="sr-only"> sobre {featuredRaffle.title}</span>
+                  </span>
 
                   <img
                     src={featuredRaffle.cover_image}
                     alt={featuredRaffle.title}
-                    className="mt-6 h-[340px] w-full object-contain"
+                    className="mt-6 max-h-[340px] w-full object-contain"
                   />
 
-                  <div className="mt-6 flex items-center justify-between">
+                  <div className="mt-6 flex flex-wrap gap-3 items-center justify-between">
 
                     <div>
 
@@ -344,7 +340,7 @@ export default async function RafflesHomePage({searchParams}:{searchParams:Promi
 
       </section>
 
-      <RafflesGrid />
+      <div id="sorteos-activos" className="scroll-mt-20"><RafflesGrid /></div>
 
       <HowItWorks />
 

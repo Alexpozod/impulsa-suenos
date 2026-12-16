@@ -1,12 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { publicSummary } from "@/lib/raffles/publicSummary"
 import Link from "next/link"
 
 type Raffle = {
   id: string
   slug: string
   title: string
+  description: string | null
   short_description: string | null
   cover_image: string | null
   ticket_price_clp: number
@@ -94,7 +96,6 @@ if (!raffles.length) {
   return (
 
     <section data-journey="Sorteos"
-  id="sorteos-activos"
   className="py-20"
 >
 
@@ -122,10 +123,13 @@ if (!raffles.length) {
           "
         >
 
-          {raffles.map((raffle) => (
+          {raffles.map((raffle) => {
+            const preview = publicSummary(raffle.short_description, raffle.description)
+            return (
 
             <Link
   key={raffle.id}
+  aria-label={`Ver más sobre ${raffle.title} y comprar tickets`}
   href={`/raffles/${raffle.slug}`}
   className="
     group
@@ -213,7 +217,7 @@ text-cyan-400
 
                 {raffle.end_date && (
 
-  <p className="text-sm text-slate-500 mb-3">
+  <p className="text-sm text-[#EDE8FD] mb-3">
 
     Sorteo:
     {" "}
@@ -225,21 +229,17 @@ text-cyan-400
 
 )}
 
-<p className="text-slate-400 mb-6 line-clamp-2">
-
-  {raffle.short_description}
-
-</p>
-
-                <div className="flex items-center justify-between">
+                {preview && <p className="text-[#EDE8FD] wrap-anywhere">{preview}</p>}
+                <span className="mt-2 mb-6 inline-block font-bold text-[#A8C63A] underline underline-offset-4">Ver más</span>
+                <div className="flex flex-wrap gap-3 items-center justify-between">
 
                   <div>
 
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#EDE8FD]">
                       Ticket desde
                     </p>
 
-                    <p className="text-blue-400 font-bold text-xl">
+                    <p className="text-[#A8C63A] font-bold text-xl">
                       $
                       {Number(
                         raffle.ticket_price_clp
@@ -267,7 +267,7 @@ text-cyan-400
 
             </Link>
 
-          ))}
+          )})}
 
         </div>
 

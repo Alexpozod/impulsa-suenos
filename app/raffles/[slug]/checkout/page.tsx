@@ -1,5 +1,6 @@
 "use client"
 
+import { legalDocument } from "@/lib/raffles/publicSummary"
 import PendingCheckout, {type PendingInfo} from "@/app/components/raffles/public/PendingCheckout"
 import CartReminder from "@/app/components/raffles/public/CartReminder"
 import {checkoutAttribution} from "@/lib/raffles/analytics/attribution"
@@ -23,6 +24,7 @@ type RaffleData = {
   title: string
   prize_title: string
   cover_image: string
+  legal_document_url?: string | null
   ticket_price_clp: number
 }
 
@@ -234,7 +236,6 @@ async function loadPackQuotes() {
     const json =
       await res.json()
 
-      console.log("PACK QUOTES", json)
 
     setPackQuotes(
       json.packs ?? []
@@ -281,131 +282,19 @@ setQuantity(qty)
 
 }
 
-  const savedName =
-    localStorage.getItem(
-      "raffle_buyer_name"
-    )
-
-  const savedEmail =
-    localStorage.getItem(
-      "raffle_buyer_email"
-    )
-
-    const savedPhone =
-    localStorage.getItem(
-      "raffle_buyer_phone"
-    )
-
-  const savedStudentDebtAmount =
-    localStorage.getItem(
-      "raffle_student_debt_amount"
-    )
-
-    const savedRut =
-localStorage.getItem(
-"raffle_buyer_rut"
-)
-
-  const savedQuantity =
-    localStorage.getItem(
-      "raffle_quantity"
-    )
-
-  if (savedName) {
-    setBuyerName(savedName)
-  }
-
-  if (savedEmail) {
-    setBuyerEmail(savedEmail)
-  }
-
-    if (savedPhone) {
-    setBuyerPhone(savedPhone)
-  }
-
-  if (savedStudentDebtAmount) {
-
-    setStudentDebtAmount(
-      savedStudentDebtAmount
-    )
-
-  }
-
-  if(savedRut){
-setBuyerRut(savedRut)
-}
-
-  if (
-
-!qty &&
-
-savedQuantity &&
-
-!isNaN(Number(savedQuantity))
-
-){
-
-setQuantity(
-Number(savedQuantity)
-)
-
-}
-
+  // Remove data persisted by the previous checkout, including abandoned forms.
+  try {
+    for (const key of ["raffle_buyer_name", "raffle_buyer_email", "raffle_buyer_phone",
+      "raffle_buyer_rut", "raffle_student_debt_amount"]) localStorage.removeItem(key)
+    if (!qty) {
+      const saved = Number(localStorage.getItem("raffle_quantity"))
+      if ([1, 3, 5].includes(saved)) setQuantity(saved)
+    }
+  } catch { /* Storage may be unavailable in private browsing. */ }
 }, [searchParams])
 
 useEffect(() => {
-
-  localStorage.setItem(
-    "raffle_buyer_name",
-    buyerName
-  )
-
-}, [buyerName])
-
-useEffect(() => {
-
-  localStorage.setItem(
-    "raffle_buyer_email",
-    buyerEmail
-  )
-
-}, [buyerEmail])
-
-useEffect(() => {
-
-  localStorage.setItem(
-    "raffle_buyer_phone",
-    buyerPhone
-  )
-
-}, [buyerPhone])
-
-useEffect(() => {
-
-  localStorage.setItem(
-    "raffle_student_debt_amount",
-    studentDebtAmount
-  )
-
-}, [studentDebtAmount])
-
-
-useEffect(()=>{
-
-localStorage.setItem(
-"raffle_buyer_rut",
-buyerRut
-)
-
-},[buyerRut])
-
-useEffect(() => {
-
-  localStorage.setItem(
-    "raffle_quantity",
-    String(quantity)
-  )
-
+  try { localStorage.setItem("raffle_quantity", String(quantity)) } catch {}
 }, [quantity])
 
   async function loadRaffle() {
@@ -601,7 +490,9 @@ commercialCode
     return
   }
 
-  if (json?.order_id) localStorage.setItem("last_raffle_order_id", json.order_id)
+  if (json?.order_id) {
+    try { localStorage.setItem("last_raffle_order_id", json.order_id) } catch {}
+  }
 
 if (res.ok && json.redirect_url) {
   window.dispatchEvent(new Event("is-pay"))
@@ -990,7 +881,7 @@ if (!res.ok) {
             <input
               type="text"
               autoComplete="name"
-              placeholder="Nombre completo"
+              aria-label="Nombre completo" placeholder="Nombre completo"
               value={buyerName}
               onChange={(e) =>
                 setBuyerName(
@@ -1011,7 +902,7 @@ if (!res.ok) {
             <input
                 type="email"
                 autoComplete="email"
-                placeholder="Correo electrónico"
+                aria-label="Correo electrónico" placeholder="Correo electrónico"
               value={buyerEmail}
               onChange={(e) =>
                 setBuyerEmail(
@@ -1032,7 +923,7 @@ if (!res.ok) {
                 <input
 type="text"
 autoComplete="off"
-placeholder="RUT"
+aria-label="RUT" placeholder="RUT"
                 value={buyerRut}
                 onChange={(e)=>
                 setBuyerRut(
@@ -1053,7 +944,7 @@ placeholder="RUT"
                        <input
 type="tel"
 autoComplete="tel"
-placeholder="Teléfono móvil"
+aria-label="Teléfono móvil" placeholder="Teléfono móvil"
               value={buyerPhone}
               onChange={(e) =>
                 setBuyerPhone(
@@ -1206,7 +1097,7 @@ Código promocional (opcional)
 
 <input
 type="text"
-placeholder="Ingresa tu código promocional"
+aria-label="Ingresa tu código promocional" placeholder="Ingresa tu código promocional"
 value={commercialCode}
 onChange={(e)=>{
 
@@ -1436,31 +1327,20 @@ quantity
 
 </div>
 
-  <label
-    className="
-      flex
-      gap-3
-      items-start
-      text-sm
-      text-[#002314]
-    "
-  >
-
-    <input
-      type="checkbox"
-      checked={acceptTerms}
-      onChange={(e) =>
-        setAcceptTerms(
-          e.target.checked
-        )
-      }
-    />
-
-    <span>
-      He leído y acepto las Bases Legales y los Términos y Condiciones del sorteo.
+  <div className="flex gap-3 items-start text-sm text-[#002314]">
+    <input id="accept-raffle-terms" type="checkbox" className="mt-1 size-4 shrink-0"
+      aria-labelledby="raffle-terms-text" checked={acceptTerms}
+      onChange={e => setAcceptTerms(e.target.checked)} />
+    <span id="raffle-terms-text">
+      <label htmlFor="accept-raffle-terms">He leído y acepto las </label>
+      <a className="font-semibold underline underline-offset-2" target="_blank" rel="noopener noreferrer"
+        href={legalDocument(raffle.legal_document_url) ?? "/raffles/bases"}>
+        {legalDocument(raffle.legal_document_url) ? "Bases Legales" : "Bases Generales"}
+      </a>{" y los "}
+      <a className="font-semibold underline underline-offset-2" target="_blank" rel="noopener noreferrer"
+        href="/raffles/terminos">Términos y Condiciones</a> del sorteo.
     </span>
-
-  </label>
+  </div>
 
   {!paykuPilot && raffle?.id && <CartReminder raffle={raffle.id} email={buyerEmail.trim().toLowerCase()} qty={quantity}/>}
     <label data-journey="Pago"
@@ -1522,7 +1402,7 @@ text-white
   disabled:opacity-60
   disabled:cursor-not-allowed
   disabled:bg-[#EDE8FD]
-  disabled:text-white
+  disabled:text-[#002314]
 "
 >
 

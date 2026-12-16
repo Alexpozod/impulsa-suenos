@@ -61,25 +61,7 @@ function PaymentCheckContent() {
     "last_raffle_order_id"
   )
 
-console.log(
-  "CHECK PAGE ORDER",
-  orderId
-)
-
-console.log(
-  "LOCAL STORAGE",
-  {
-    orderId,
-    allKeys: Object.keys(localStorage)
-  }
-)
-
       if (!orderId) {
-
-  console.error(
-    "NO last_raffle_order_id EN LOCAL STORAGE"
-  )
-
   router.replace(
     "/raffles/payment/failure"
   )
@@ -97,16 +79,6 @@ console.log(
 
         const json =
           await res.json()
-
-          console.log(
-            "CHECK PAGE STATUS",
-            json
-          )
-
-        console.log(
-          "ORDER STATUS",
-          json
-        )
 
         if (
           json.payment_status === "approved" &&

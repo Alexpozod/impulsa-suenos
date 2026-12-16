@@ -1,12 +1,25 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/src/lib/supabase"
 
 export default function RafflesNavbar() {
 
   const [open, setOpen] = useState(false)
+
+  const toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function close(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false)
+        toggle.current?.focus()
+      }
+    }
+    document.addEventListener("keydown", close)
+    return () => document.removeEventListener("keydown", close)
+  }, [open])
 
   const [logged, setLogged] = useState(false)
 
@@ -60,6 +73,7 @@ useEffect(() => {
 
           <Link
             href="/raffles"
+            onClick={() => setOpen(false)}
             className="flex items-center gap-3"
           >
 
@@ -87,7 +101,7 @@ useEffect(() => {
 
           {/* DESKTOP MENU */}
 
-          <nav className="hidden lg:flex items-center gap-8 text-sm font-medium">
+          <nav className="hidden xl:flex items-center gap-8 text-sm font-medium">
 
             <Link
               href="/raffles"
@@ -121,7 +135,7 @@ useEffect(() => {
 
           {/* DESKTOP CTA */}
 
-          <div className="hidden lg:flex items-center gap-4">
+          <div className="hidden xl:flex items-center gap-4">
 
             {
 
@@ -174,7 +188,7 @@ useEffect(() => {
               }
 
             <Link
-              href="#sorteos-activos"
+              href="/raffles#sorteos-activos"
               className="
                 bg-[#7048E8]
 hover:bg-[#5D36CC]
@@ -194,9 +208,14 @@ text-white
           {/* MOBILE BUTTON */}
 
           <button
+            ref={toggle}
+            type="button"
+            aria-label={open ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={open}
+            aria-controls={open ? "sorteos-menu" : undefined}
             onClick={() => setOpen(!open)}
             className="
-              lg:hidden
+              xl:hidden size-11
               text-white
               text-2xl
             "
@@ -212,7 +231,7 @@ text-white
 
       {open && (
 
-        <div className="lg:hidden border-t border-[#285143] bg-[#002314]">
+        <div id="sorteos-menu" className="xl:hidden max-h-[calc(100dvh-5rem)] overflow-y-auto border-t border-[#285143] bg-[#002314]">
 
           <div className="px-6 py-6 flex flex-col gap-5">
 
@@ -309,7 +328,7 @@ text-white
             }
 
             <Link
-              href="#sorteos-activos"
+              href="/raffles#sorteos-activos"
               onClick={() => setOpen(false)}
               className="
                 bg-[#7048E8]

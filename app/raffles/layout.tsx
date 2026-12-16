@@ -14,6 +14,11 @@ from "@/app/components/raffles/public/RafflesFooter"
 import { Suspense } from "react"
 import RaffleMeasurement from "@/app/components/raffles/public/RaffleMeasurement"
 
+export const metadata = {
+  title: "ImpulsaSueños Sorteos",
+  description: "Consulta los sorteos activos, revisa sus bases, busca tus participaciones y conoce los resultados.",
+}
+
 const supabase = createClient(
 
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
